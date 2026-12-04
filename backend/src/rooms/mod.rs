@@ -276,7 +276,7 @@ impl Manager {
                 params![slug, user_id, now, now],
             )
         }) {
-            log!("rooms: record join {slug:?}/{user_id:?}: {e}");
+            log!("rooms: record join {slug:?}: {e}");
         }
     }
 

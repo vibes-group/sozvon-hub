@@ -50,8 +50,8 @@ impl AuthHandler for RestAuth {
         match expiry {
             Some(t) if t >= now => Ok(generate_auth_key(username, realm, &credential(&self.secret, username))),
             _ => {
-                log!("turn: rejected credentials username={username:?} src={src}");
-                Err(turn::Error::Other(format!("expired or malformed username {username}")))
+                log!("turn: rejected credentials src={src}");
+                Err(turn::Error::Other("expired or malformed username".into()))
             }
         }
     }
