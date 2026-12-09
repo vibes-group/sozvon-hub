@@ -501,7 +501,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     return null;
   }
   const valid = VALID_PAYLOAD_MAP.get(event);
-  if (!valid) {
+  if (typeof valid !== 'function') {
     console.warn('[protocol] unknown server event:', event);
     return null;
   }
