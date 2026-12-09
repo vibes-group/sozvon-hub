@@ -477,6 +477,10 @@ const VALID_PAYLOAD: Record<ServerMessage['event'], (d: Fields) => boolean> = {
   ping: (d) => typeof d.from === 'string' && typeof d.fromName === 'string',
 };
 
+const VALID_PAYLOAD_MAP = new Map<string, (d: Fields) => boolean>(
+  Object.entries(VALID_PAYLOAD),
+);
+
 /**
  * Parses a raw WebSocket message into a typed ServerMessage. Returns null and
  * warns on malformed JSON, a missing event, an unknown event (the protocol may
@@ -496,11 +500,11 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     console.warn("[protocol] message missing string 'event':", parsed);
     return null;
   }
-  if (!Object.prototype.hasOwnProperty.call(VALID_PAYLOAD, event)) {
+  const valid = VALID_PAYLOAD_MAP.get(event);
+  if (!valid) {
     console.warn('[protocol] unknown server event:', event);
     return null;
   }
-  const valid = VALID_PAYLOAD[event as ServerMessage['event']];
   if (typeof data !== 'object' || data === null || !valid(data as Fields)) {
     console.warn("[protocol] malformed '%s' payload:", event, data);
     return null;

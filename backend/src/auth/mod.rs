@@ -145,7 +145,8 @@ pub struct Service {
 
 impl Service {
     pub fn new(db: Arc<Db>, cfg: Config) -> Service {
-        let dummy_hash = hash_password("timing-equalizer", cfg.password_params).unwrap_or_default();
+        let dummy_secret = b64_raw_url(&random_bytes::<16>());
+        let dummy_hash = hash_password(&dummy_secret, cfg.password_params).unwrap_or_default();
         Service { db, cfg, lockout: Lockout::new(LockoutConfig::new(LOGIN_FAIL_THRESHOLD, LOGIN_LOCK_BASE, LOGIN_LOCK_MAX)), dummy_hash }
     }
 
