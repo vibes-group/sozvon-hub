@@ -151,19 +151,35 @@ impl Manager {
         timestamp(self.now())
     }
 
-    /// Mints a pending room owned by `created_by`. A blank name gets a
-    /// generated one.
+    /// Mints a pending room owned by `created_by`. A blank name gets the next
+    /// free "Комната N" among the creator's open rooms; picking it and the insert
+    /// share the connection lock, so concurrent creates don't take one number.
     pub fn create(&self, created_by: &str, name: &str) -> Result<RoomInfo, Error> {
         let slug = new_slug();
-        let name = if name.is_empty() { names::generate_name() } else { name.to_string() };
+        let now = self.now_ts();
         let expires_at = timestamp(self.now() + self.cfg.room_ttl);
-        self.db
+        let name = self
+            .db
             .with(|c| {
+                let name = if name.is_empty() {
+                    let taken = c
+                        .prepare(
+                            "select name from rooms
+		where created_by = ? and status != 'ended'
+		  and (status = 'active' or expires_at > ?)",
+                        )?
+                        .query_map(params![created_by, now], |r| r.get::<_, String>(0))?
+                        .collect::<rusqlite::Result<Vec<_>>>()?;
+                    names::numbered_name(taken.iter().map(String::as_str))
+                } else {
+                    name.to_string()
+                };
                 c.execute(
                     "insert into rooms (slug, created_by, name, status, expires_at)
 		values (?, ?, ?, 'pending', ?)",
                     params![slug, created_by, name, expires_at],
-                )
+                )?;
+                Ok(name)
             })
             .map_err(db_err("insert room"))?;
         Ok(RoomInfo { url: format!("/r/{slug}"), slug, name, expires_at })

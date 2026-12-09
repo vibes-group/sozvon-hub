@@ -102,9 +102,32 @@ async fn create() {
     assert!(info.slug.bytes().all(|b| SLUG_ALPHABET.contains(&b)), "{}", info.slug);
     assert_eq!(info.url, format!("/r/{}", info.slug));
     assert_eq!(info.expires_at, "2026-06-29T13:00:00.000000000Z");
-    assert!(!info.name.is_empty());
+    assert_eq!(info.name, "Комната 1");
     assert_eq!(t.status(&info.slug), "pending");
     assert_eq!(t.m.create(CREATOR, "Planning").unwrap().name, "Planning");
+}
+
+#[tokio::test]
+async fn default_names_number_open_rooms() {
+    let t = manager().await;
+    let first = t.create();
+    assert_eq!(t.create().name, "Комната 2");
+    // Another creator counts from 1 on their own.
+    insert_user(&t.db, "other-user-id");
+    assert_eq!(t.m.create("other-user-id", "").unwrap().name, "Комната 1");
+    // An ended room frees its number.
+    t.set_status(&first.slug, "ended");
+    assert_eq!(t.create().name, "Комната 1");
+    assert_eq!(t.create().name, "Комната 3");
+}
+
+#[tokio::test]
+async fn default_names_see_every_open_room() {
+    let t = manager().await;
+    for _ in 0..101 {
+        t.create();
+    }
+    assert_eq!(t.create().name, "Комната 102");
 }
 
 #[tokio::test]

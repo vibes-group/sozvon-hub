@@ -1,59 +1,35 @@
-//! Friendly room names. They evoke a place — a deliberately different theme
-//! from guest display names (animal personas), so a room and a person never
-//! read alike. Adjectives and nouns are all feminine so "{adj} {noun}" agrees.
+//! Default room names: "Комната N" with the smallest N the creator's open rooms
+//! don't use, so numbers start over once old rooms close.
 
-use crate::util::random_u32;
+use std::collections::HashSet;
 
-const ADJECTIVES: &[&str] = &[
-    "Звёздная",
-    "Туманная",
-    "Янтарная",
-    "Вечерняя",
-    "Северная",
-    "Дальняя",
-    "Тёплая",
-    "Зелёная",
-    "Светлая",
-    "Хрустальная",
-    "Заветная",
-    "Облачная",
-    "Парусная",
-    "Морская",
-    "Песчаная",
-    "Кедровая",
-    "Сиреневая",
-    "Закатная",
-];
+const PREFIX: &str = "Комната ";
 
-const NOUNS: &[&str] = &[
-    "гавань",
-    "бухта",
-    "веранда",
-    "студия",
-    "мансарда",
-    "оранжерея",
-    "беседка",
-    "терраса",
-    "лагуна",
-    "опушка",
-    "поляна",
-    "палуба",
-    "башня",
-    "пристань",
-    "галерея",
-    "мастерская",
-    "гостиная",
-    "аллея",
-    "дюна",
-    "обсерватория",
-];
-
-fn pick(words: &[&'static str]) -> &'static str {
-    words[random_u32() as usize % words.len()]
+/// `taken` are the names of the creator's open rooms. The slug is the unique
+/// handle, so a duplicate from a rename or a concurrent create is harmless.
+pub fn numbered_name<'a>(taken: impl IntoIterator<Item = &'a str>) -> String {
+    let used: HashSet<u32> = taken.into_iter().filter_map(|n| n.strip_prefix(PREFIX)?.parse().ok()).collect();
+    let n = (1..).find(|n| !used.contains(n)).expect("a free number below u32::MAX");
+    format!("{PREFIX}{n}")
 }
 
-/// Like "Звёздная гавань"; used when the creator leaves the name blank. The
-/// slug is the unique handle, so an occasional duplicate name is harmless.
-pub fn generate_name() -> String {
-    format!("{} {}", pick(ADJECTIVES), pick(NOUNS))
+#[cfg(test)]
+mod tests {
+    use super::numbered_name;
+
+    #[test]
+    fn starts_at_one() {
+        assert_eq!(numbered_name([]), "Комната 1");
+    }
+
+    #[test]
+    fn fills_the_smallest_gap() {
+        assert_eq!(numbered_name(["Комната 1", "Комната 3"]), "Комната 2");
+        assert_eq!(numbered_name(["Комната 2", "Комната 1"]), "Комната 3");
+    }
+
+    #[test]
+    fn ignores_other_names() {
+        assert_eq!(numbered_name(["Планёрка", "Комната", "Комната x", "комната 1"]), "Комната 1");
+    }
 }
