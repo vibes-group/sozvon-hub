@@ -4,24 +4,26 @@
 @custom-variant short (@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px));
 
 @theme {
-  /* Signal Minimal palette — black canvas, deep gray cards, vibrant green accent. */
-  --color-bg-0: #050505;
-  --color-bg-1: #0f0f0f;
-  --color-bg-2: #141414;
-  --color-bg-3: #1a1a1a;
-  --color-bg-input: #050505;
-  --color-line: #1f1f1f;
-  --color-line-strong: #2a2a2a;
-  --color-text: #ffffff;
-  --color-body: #dce5d9;
-  --color-muted: #9aa8a2;
-  --color-muted-2: #6b7872;
-  --color-accent: #4be277;
-  --color-accent-ink: #050505;
-  --color-good: #4be277;
-  --color-danger: #f87171;
+  /* Dusk palette — ink-violet canvas, layered surfaces, warm apricot accent. */
+  --color-bg-0: #141320;
+  --color-bg-1: #1d1b2b;
+  --color-bg-2: #252235;
+  --color-bg-3: #312d45;
+  --color-bg-input: #17162a;
+  --color-line: #2d2a40;
+  --color-line-strong: #3f3a57;
+  --color-text: #f7f3ee;
+  --color-body: #e1dcea;
+  --color-muted: #aaa4bd;
+  --color-muted-2: #7f7996;
+  --color-accent: #ffb86b;
+  --color-accent-ink: #24150a;
+  --color-good: #7ad9a8;
+  --color-danger: #ff6b78;
+  /* Second hue of the lobby glow. */
+  --color-glow: #7860dc;
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Onest Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
 }
 
@@ -42,12 +44,19 @@
     line-height: 1.55;
     color: var(--color-body);
     background-color: var(--color-bg-0);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     /* App-like UI: tapping chrome (headings, buttons, labels) shouldn't select
        text or flash a highlight. Content that should stay selectable opts back
        in with the `select-text` utility. */
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+    color: var(--color-text);
   }
 
   input,
@@ -65,15 +74,17 @@
   }
 
   *::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
   }
   *::-webkit-scrollbar-track {
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
     background-color: var(--color-line-strong);
-    border-radius: 0;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
   }
   *::-webkit-scrollbar-thumb:hover {
     background-color: var(--color-muted-2);
@@ -84,55 +95,88 @@
 }
 
 @layer components {
+  /* Dusk glow behind the lobby pages (home, room entry, settings). The call
+     screen stays flat so video keeps the attention. */
+  .lobby {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--color-bg-0);
+  }
+  /* Oversized fixed layer so the glow can drift without showing its edges. */
+  .lobby::before {
+    content: '';
+    position: fixed;
+    inset: -20%;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(65% 40% at 50% 10%, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 70%),
+      radial-gradient(50% 36% at 86% 92%, color-mix(in oklab, var(--color-glow) 16%, transparent), transparent 70%);
+  }
+
+  /* Icon button in the top-right action bar (lobby and call header). Lights
+     up while its panel is open or its mode is on. */
+  .icon-btn {
+    @apply relative grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 place-items-center
+      rounded-xl border border-transparent text-muted transition-colors
+      hover:bg-bg-2 hover:text-text
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60
+      aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent
+      aria-expanded:border-accent aria-expanded:bg-accent/10 aria-expanded:text-accent;
+  }
+
   .card {
-    @apply relative p-5 border border-line bg-bg-1;
+    @apply relative p-5 rounded-[20px] border border-line bg-bg-1
+      shadow-[inset_0_1px_0_rgb(255_255_255/0.04)];
   }
 
   .card-title {
-    @apply m-0 text-[16px] font-bold uppercase tracking-[0.18em] text-muted;
+    @apply m-0 text-[17px] font-semibold tracking-[-0.01em] text-text;
   }
 
   .card-hint {
-    @apply text-[12px] text-muted-2 uppercase tracking-[0.12em];
+    @apply text-[12px] text-muted-2;
   }
 
   .section-label {
-    @apply block text-[13px] font-bold uppercase tracking-[0.18em] text-muted;
+    @apply block text-[13px] font-medium text-muted;
   }
 
   .btn {
     @apply relative inline-flex items-center justify-center gap-2 whitespace-nowrap
-      px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.1em]
-      border border-transparent cursor-pointer transition-[transform,background,border-color,color] duration-150
-      active:translate-y-px focus-visible:outline-none focus-visible:border-accent
-      disabled:opacity-[0.4] disabled:cursor-not-allowed;
+      rounded-xl px-4 py-2.5 text-[14px] font-semibold
+      border border-transparent cursor-pointer
+      transition-[transform,background-color,border-color,color,filter] duration-150
+      active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60
+      focus-visible:ring-offset-2 focus-visible:ring-offset-bg-0
+      disabled:opacity-[0.4] disabled:cursor-not-allowed disabled:active:scale-100;
   }
 
   .btn-primary {
-    @apply bg-accent text-accent-ink border-accent hover:brightness-110;
+    @apply bg-accent text-accent-ink border-accent hover:brightness-105;
   }
 
   .btn-secondary {
-    @apply bg-bg-1 border-line text-body hover:border-accent hover:text-accent;
+    @apply bg-bg-2 border-line text-body hover:border-line-strong hover:bg-bg-3 hover:text-text;
   }
 
   .btn-danger {
-    @apply bg-bg-1 text-danger border-danger hover:bg-danger hover:text-accent-ink;
+    @apply bg-danger/10 text-danger border-danger/50 hover:bg-danger hover:border-danger hover:text-accent-ink;
   }
 
   .btn-mini {
-    @apply px-2.5 py-1.5 text-[11px] pointer-coarse:p-3;
+    @apply rounded-lg px-2.5 py-1.5 text-[12px] pointer-coarse:p-3;
   }
 
   .input-field {
-    @apply w-full mt-1.5 px-3 py-2.5 text-text bg-bg-input border border-line
+    @apply w-full mt-1.5 px-3.5 py-2.5 rounded-xl text-text bg-bg-input border border-line
       text-[14px]
-      transition-[border-color,background] duration-150
+      transition-[border-color,box-shadow] duration-150
       placeholder:text-muted-2
-      focus:outline-none focus:border-accent;
+      focus:outline-none focus:border-accent/70 focus:ring-3 focus:ring-accent/15;
   }
 
-  /* Range slider — thin track, square green thumb. */
+  /* Range slider — thin rounded track, round apricot thumb. */
   .vh-range {
     -webkit-appearance: none;
     appearance: none;
@@ -145,11 +189,13 @@
   .vh-range::-webkit-slider-runnable-track {
     width: 100%;
     height: 4px;
+    border-radius: 999px;
     background: linear-gradient(
       to right,
-      color-mix(in oklab, var(--color-accent) 70%, var(--color-line)) 0%,
-      var(--color-line) var(--fill-pct, 0%),
-      var(--color-line) 100%
+      var(--color-accent) 0%,
+      var(--color-accent) var(--fill-pct, 0%),
+      var(--color-line-strong) var(--fill-pct, 0%),
+      var(--color-line-strong) 100%
     );
   }
   .vh-range::-webkit-slider-thumb {
@@ -157,45 +203,59 @@
     appearance: none;
     width: 18px;
     height: 18px;
-    margin-top: -8px;
-    background: var(--color-accent);
-    border: 0;
-    border-radius: 0;
+    margin-top: -7px;
+    background: var(--color-text);
+    border: 4px solid var(--color-accent);
+    border-radius: 999px;
     cursor: pointer;
+    transition: transform 150ms;
+  }
+  .vh-range:hover::-webkit-slider-thumb {
+    transform: scale(1.12);
   }
   .vh-range::-moz-range-track {
     width: 100%;
     height: 4px;
-    background: var(--color-line);
+    border-radius: 999px;
+    background: var(--color-line-strong);
     border: 0;
   }
-  .vh-range::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
+  .vh-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
     background: var(--color-accent);
-    border: 0;
-    border-radius: 0;
+  }
+  .vh-range::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    background: var(--color-text);
+    border: 4px solid var(--color-accent);
+    border-radius: 999px;
     cursor: pointer;
+  }
+  .vh-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 30%, transparent);
   }
   .vh-range:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  /* Square toggle — sharp, 48x24, green when on, dark square dot slides. */
+  /* Pill switch — 44x24, apricot when on, light knob slides. */
   .vh-toggle {
-    @apply relative inline-block w-12 h-6 shrink-0 cursor-pointer
-      bg-bg-0 border border-line transition-[color,background-color,border-color,filter] duration-150;
+    @apply relative inline-block w-11 h-6 shrink-0 cursor-pointer rounded-full
+      bg-bg-3 border border-line-strong transition-[background-color,border-color,filter] duration-150;
   }
   .vh-toggle:hover {
-    border-color: var(--color-accent);
+    border-color: var(--color-muted-2);
   }
   .vh-toggle[aria-checked='true']:hover {
-    filter: brightness(1.2);
+    filter: brightness(1.06);
   }
   .vh-toggle-dot {
-    @apply absolute left-[3px] w-4 h-4 bg-muted-2
-      transition-[transform,background] duration-150;
+    @apply absolute left-[3px] w-4 h-4 rounded-full bg-muted
+      shadow-[0_1px_2px_rgb(0_0_0/0.35)]
+      transition-[transform,background-color] duration-200 ease-out;
     top: calc(50% - 8px);
   }
   .vh-toggle[aria-checked='true'] {
@@ -203,12 +263,223 @@
     border-color: var(--color-accent);
   }
   .vh-toggle[aria-checked='true'] .vh-toggle-dot {
-    transform: translateX(24px);
-    background-color: var(--color-bg-0);
+    transform: translateX(20px);
+    background-color: var(--color-accent-ink);
   }
   .vh-toggle:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 45%, transparent);
+  }
+
+  /* Brand mark: a small "on air" lamp before the name. */
+  .wordmark {
+    @apply inline-flex items-center gap-[0.45em] font-semibold tracking-[-0.03em] text-text;
+  }
+  .wordmark::before {
+    content: '';
+    width: 0.32em;
+    height: 0.32em;
+    border-radius: 999px;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 0.12em color-mix(in oklab, var(--color-accent) 22%, transparent),
+      0 0 18px color-mix(in oklab, var(--color-accent) 55%, transparent);
+  }
+}
+
+/* Palettes picked in PalettePicker; `dusk` is the @theme default above.
+   Keep the ids in sync with utils/palette.ts. */
+[data-palette='deep'] {
+  --color-bg-0: #0e1620;
+  --color-bg-1: #15202c;
+  --color-bg-2: #1c2937;
+  --color-bg-3: #263646;
+  --color-bg-input: #111b26;
+  --color-line: #22303f;
+  --color-line-strong: #33465a;
+  --color-text: #f1f6fa;
+  --color-body: #d5e0ea;
+  --color-muted: #98a9ba;
+  --color-muted-2: #6e8195;
+  --color-accent: #5ccfe6;
+  --color-accent-ink: #04212a;
+  --color-glow: #2b6cb0;
+}
+
+[data-palette='pine'] {
+  --color-bg-0: #101814;
+  --color-bg-1: #16211c;
+  --color-bg-2: #1d2a24;
+  --color-bg-3: #27372f;
+  --color-bg-input: #121c17;
+  --color-line: #24332b;
+  --color-line-strong: #34483d;
+  --color-text: #f2f5ef;
+  --color-body: #d8e2d9;
+  --color-muted: #9db1a4;
+  --color-muted-2: #748a7c;
+  --color-accent: #b8e07a;
+  --color-accent-ink: #17210a;
+  --color-danger: #ff7a6b;
+  --color-glow: #3f7a55;
+}
+
+[data-palette='cherry'] {
+  --color-bg-0: #1a1116;
+  --color-bg-1: #24171e;
+  --color-bg-2: #2e1e27;
+  --color-bg-3: #3a2632;
+  --color-bg-input: #1d1319;
+  --color-line: #34232d;
+  --color-line-strong: #4a3340;
+  --color-text: #fbf1f4;
+  --color-body: #ecd9e0;
+  --color-muted: #bba0ab;
+  --color-muted-2: #8e7480;
+  --color-accent: #ff8fab;
+  --color-accent-ink: #2a0a14;
+  --color-danger: #ff7059;
+  --color-glow: #a3365f;
+}
+
+[data-palette='graphite'] {
+  --color-bg-0: #121212;
+  --color-bg-1: #1b1b1b;
+  --color-bg-2: #232323;
+  --color-bg-3: #2e2e2e;
+  --color-bg-input: #151515;
+  --color-line: #2a2a2a;
+  --color-line-strong: #3a3a3a;
+  --color-text: #f5f5f5;
+  --color-body: #dedede;
+  --color-muted: #a3a3a3;
+  --color-muted-2: #777777;
+  --color-accent: #ededed;
+  --color-accent-ink: #121212;
+  --color-glow: #555555;
+}
+
+[data-palette='day'] {
+  color-scheme: light;
+  --color-bg-0: #f4f2ee;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #f0ede8;
+  --color-bg-3: #e4e0d9;
+  --color-bg-input: #faf9f6;
+  --color-line: #e3dfd8;
+  --color-line-strong: #cfc9bf;
+  --color-text: #1d1b22;
+  --color-body: #34313b;
+  --color-muted: #6b6674;
+  --color-muted-2: #8f8a96;
+  --color-accent: #4f46e5;
+  --color-accent-ink: #ffffff;
+  --color-good: #1f9d63;
+  --color-danger: #dc3545;
+  --color-glow: #8b7cf6;
+}
+
+/* Motion. All of it is decorative, so `data-motion="off"` on <html> (the
+   «Анимации» switch, or the OS reduce-motion setting by default) skips it. */
+:root:not([data-motion='off']) {
+  .lobby::before {
+    animation: aurora 26s ease-in-out infinite alternate;
+  }
+  .rise,
+  .rise-list > * {
+    animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .rise-list > :nth-child(2) { animation-delay: 50ms; }
+  .rise-list > :nth-child(3) { animation-delay: 100ms; }
+  .rise-list > :nth-child(4) { animation-delay: 150ms; }
+  .rise-list > :nth-child(5) { animation-delay: 200ms; }
+  .rise-list > :nth-child(n + 6) { animation-delay: 250ms; }
+  .pop {
+    animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .tile-in {
+    animation: tile-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  /* Drawn inside the tile, so scroll areas can't clip it. */
+  .speaking::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: speaking 1.6s ease-in-out infinite;
+  }
+  .sheet-backdrop {
+    animation: fade-in 0.2s ease-out both;
+  }
+  .sheet {
+    animation: sheet-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* The palette wave replaces the default crossfade with a growing circle. */
+.palette-wave::view-transition-old(root),
+.palette-wave::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes aurora {
+  0% {
+    transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) rotate(6deg) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-1%, 4%, 0) rotate(-5deg) scale(1.03);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes speaking {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 40%, transparent),
+      inset 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in oklab, var(--color-accent) 80%, transparent),
+      inset 0 0 32px 4px color-mix(in oklab, var(--color-accent) 40%, transparent);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
   }
 }
 

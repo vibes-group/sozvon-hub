@@ -14,8 +14,8 @@ export default defineConfig({
         name: "sozvon-hub",
         short_name: "sozvon",
         description: "Быстрые видеозвонки по ссылке",
-        theme_color: "#0f172a",
-        background_color: "#0f172a",
+        theme_color: "#141320",
+        background_color: "#141320",
         display: "standalone",
         start_url: "/",
         icons: [

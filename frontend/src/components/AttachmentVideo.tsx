@@ -14,7 +14,7 @@ type Props = {
 // bytes are not fetched here: a video can be up to the upload limit in size.
 export function AttachmentVideo({ attachment, roomId, onClick }: Props) {
   return (
-    <div className="group relative overflow-hidden bg-black" style={mediaBoxStyle(attachment)}>
+    <div className="group relative overflow-hidden rounded-xl bg-black" style={mediaBoxStyle(attachment)}>
       {attachment.blurThumb && (
         <img
           src={attachment.blurThumb}
@@ -34,7 +34,7 @@ export function AttachmentVideo({ attachment, roomId, onClick }: Props) {
         <span className="grid h-12 w-12 place-items-center rounded-full bg-black/60 text-white">
           <Play size={22} fill="currentColor" />
         </span>
-        <span className="absolute bottom-1 left-1 bg-black/60 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
+        <span className="absolute bottom-1 left-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
           {formatFileSize(attachment.size)}
         </span>
       </button>

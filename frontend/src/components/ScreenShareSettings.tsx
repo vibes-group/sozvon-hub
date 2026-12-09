@@ -71,9 +71,9 @@ function Select<T extends string | number>({
           const next = (typeof value === 'number' ? Number(raw) : raw) as T;
           onChange(next);
         }}
-        className="appearance-none w-full pl-3 pr-9 py-2.5 text-[13px]
-          bg-bg-input border border-line text-muted cursor-pointer
-          hover:border-muted-2 focus:outline-none focus:border-accent transition-colors
+        className="appearance-none w-full rounded-xl pl-3.5 pr-9 py-2.5 text-[13px]
+          bg-bg-input border border-line text-body cursor-pointer
+          hover:border-muted-2 focus:outline-none focus:border-accent/70 focus:ring-3 focus:ring-accent/15 transition-[border-color,box-shadow]
           disabled:cursor-not-allowed disabled:opacity-50"
       >
         {options.map((opt) => (
@@ -140,9 +140,9 @@ export function ScreenShareSettings({ onLiveUpdate, onShareModeChange }: Props) 
               key={m.id}
               type="button"
               onClick={() => handleMode(m.id)}
-              className={`py-2 text-[12px] uppercase tracking-[0.08em] border transition-colors ${
+              className={`rounded-lg py-2 text-[13px] font-medium border transition-colors ${
                 mode === m.id
-                  ? 'border-accent text-accent bg-[rgba(75,226,119,0.1)]'
+                  ? 'border-accent text-accent bg-accent/10'
                   : 'border-line text-muted hover:border-muted-2'
               }`}
             >

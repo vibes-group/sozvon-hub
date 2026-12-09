@@ -19,7 +19,7 @@ type Props = {
 
 function SliderHead({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between items-center text-[13px] font-bold uppercase tracking-[0.18em]">
+    <div className="flex justify-between items-center text-[13px] font-semibold">
       <span className="text-muted">{label}</span>
       <span className="text-accent tabular-nums">{value}</span>
     </div>
@@ -43,9 +43,9 @@ function Select({
         aria-label={ariaLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none w-full pl-3 pr-9 py-2.5 text-[13px]
-          bg-bg-input border border-line text-muted cursor-pointer
-          hover:border-muted-2 focus:outline-none focus:border-accent transition-colors"
+        className="appearance-none w-full rounded-xl pl-3.5 pr-9 py-2.5 text-[13px]
+          bg-bg-input border border-line text-body cursor-pointer
+          hover:border-muted-2 focus:outline-none focus:border-accent/70 focus:ring-3 focus:ring-accent/15 transition-[border-color,box-shadow]"
       >
         {children}
       </select>

@@ -11,6 +11,7 @@ import {
   addRecentRoom,
 } from '../utils/storage';
 import { CallScreen } from '../components/CallScreen';
+import { AppHeader } from '../components/AppHeader';
 
 type LoadState =
   | { kind: 'loading' }
@@ -121,68 +122,71 @@ export default function RoomPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg-0 text-body px-4">
-      <div className="w-full max-w-sm">
-        {state.kind === 'loading' && (
-          <p className="text-center text-muted-2 text-[13px] uppercase tracking-[0.14em]">
-            Проверяю комнату…
-          </p>
-        )}
-
-        {state.kind === 'unavailable' && (
-          <div className="card grid gap-3 text-center">
-            <h1 className="card-title">Комната недоступна</h1>
-            <p className="text-[14px] text-muted">Ссылка устарела или звонок уже завершён.</p>
-            <Link to="/" className="btn btn-secondary justify-center">
-              На главную
-            </Link>
-          </div>
-        )}
-
-        {state.kind === 'error' && (
-          <div className="card grid gap-3 text-center">
-            <h1 className="card-title">Ошибка</h1>
-            <p className="text-[14px] text-danger break-words">{state.message}</p>
-            <Link to="/" className="btn btn-secondary justify-center">
-              На главную
-            </Link>
-          </div>
-        )}
-
-        {state.kind === 'ready' && (
-          <div className="card grid gap-4">
-            <div>
-              <h1 className="card-title">Вход в звонок</h1>
-              <p className="mt-1 break-words text-[12px] text-muted-2">Комната «{roomName || slug}»</p>
-            </div>
-            <label className="grid gap-1">
-              <span className="section-label">Ваше имя</span>
-              <input
-                className="input-field text-accent font-medium"
-                value={name}
-                autoFocus
-                maxLength={48}
-                placeholder={guestName}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleJoin();
-                }}
-              />
-            </label>
-            <p className="-mt-2 text-[12px] text-muted-2">
-              Можно не вводить — будете «{guestName}»
+    <main className="flex min-h-dvh flex-col lobby text-body">
+      <AppHeader />
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm rise-list">
+          {state.kind === 'loading' && (
+            <p className="text-center text-muted-2 text-[13px]">
+              Проверяю комнату…
             </p>
-            <button className="btn btn-primary justify-center" onClick={handleJoin}>
-              Присоединиться
-            </button>
-            <Link
-              to="/"
-              className="text-center text-[12px] text-muted-2 transition-colors hover:text-muted"
-            >
-              На главную
-            </Link>
-          </div>
-        )}
+          )}
+
+          {state.kind === 'unavailable' && (
+            <div className="card grid gap-3 text-center">
+              <h1 className="card-title">Комната недоступна</h1>
+              <p className="text-[14px] text-muted">Ссылка устарела или звонок уже завершён.</p>
+              <Link to="/" className="btn btn-secondary justify-center">
+                На главную
+              </Link>
+            </div>
+          )}
+
+          {state.kind === 'error' && (
+            <div className="card grid gap-3 text-center">
+              <h1 className="card-title">Ошибка</h1>
+              <p className="text-[14px] text-danger break-words">{state.message}</p>
+              <Link to="/" className="btn btn-secondary justify-center">
+                На главную
+              </Link>
+            </div>
+          )}
+
+          {state.kind === 'ready' && (
+            <div className="card grid gap-4">
+              <div>
+                <h1 className="card-title">Вход в звонок</h1>
+                <p className="mt-1 break-words text-[12px] text-muted-2">Комната «{roomName || slug}»</p>
+              </div>
+              <label className="grid gap-1">
+                <span className="section-label">Ваше имя</span>
+                <input
+                  className="input-field text-accent font-medium"
+                  value={name}
+                  autoFocus
+                  maxLength={48}
+                  placeholder={guestName}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleJoin();
+                  }}
+                />
+              </label>
+              <p className="-mt-2 text-[12px] text-muted-2">
+                Можно не вводить — будете «{guestName}»
+              </p>
+              <button className="btn btn-primary justify-center" onClick={handleJoin}>
+                Присоединиться
+              </button>
+              <Link
+                to="/"
+                className="text-center text-[12px] text-muted-2 transition-colors hover:text-muted"
+              >
+                На главную
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );

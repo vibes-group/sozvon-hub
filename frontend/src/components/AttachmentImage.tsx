@@ -25,7 +25,7 @@ export function AttachmentImage({ attachment, roomId, onClick, fill = false }: P
   // Dimensions measured on load, for attachments sent without them.
   const [natural, setNatural] = useState<MediaSize | null>(null);
   const containerStyle = fill ? undefined : mediaBoxStyle(attachment, natural);
-  const containerClass = `group overflow-hidden bg-bg-2 ${fill ? 'absolute inset-0' : 'relative'}`;
+  const containerClass = `group overflow-hidden rounded-xl bg-bg-2 ${fill ? 'absolute inset-0' : 'relative'}`;
 
   return (
     <div className={containerClass} style={containerStyle}>

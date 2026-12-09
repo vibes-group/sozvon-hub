@@ -404,7 +404,7 @@ export function ChatPanel({ roomId, onSend, onDelete }: Props) {
             <Info size={15} strokeWidth={2} aria-label="Как работает чат" />
             <span
               role="tooltip"
-              className="pointer-events-none invisible absolute left-0 top-full z-20 mt-2 w-max whitespace-pre border border-line-strong bg-bg-3 px-3 py-2 text-[12px] leading-snug text-muted normal-case tracking-normal font-normal opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+              className="pointer-events-none invisible absolute left-0 top-full z-20 mt-2 w-max whitespace-pre rounded-xl border border-line-strong bg-bg-3 px-3 py-2 text-[12px] leading-snug text-muted normal-case tracking-normal font-normal opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
             >
               {CHAT_HINT}
             </span>
@@ -418,7 +418,7 @@ export function ChatPanel({ roomId, onSend, onDelete }: Props) {
         className="flex-1 min-h-0 overflow-y-auto px-3 py-3 grid content-start gap-0.5"
       >
         {visible.length === 0 && (
-          <div className="px-2 py-8 text-center text-muted-2 text-[12px] uppercase tracking-[0.12em]">
+          <div className="px-2 py-8 text-center text-muted-2 text-[12px]">
             Сообщений пока нет
           </div>
         )}
@@ -443,7 +443,7 @@ export function ChatPanel({ roomId, onSend, onDelete }: Props) {
           </div>
         )}
         <div
-          className={`flex gap-1.5 items-end p-1.5 border ${overLimit ? 'border-danger' : 'border-line'} bg-bg-input focus-within:border-accent transition-[border-color]`}
+          className={`flex gap-1.5 items-end p-1.5 rounded-2xl border ${overLimit ? 'border-danger' : 'border-line'} bg-bg-input focus-within:border-accent/70 focus-within:ring-3 focus-within:ring-accent/15 transition-[border-color,box-shadow]`}
         >
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -501,7 +501,7 @@ export function ChatPanel({ roomId, onSend, onDelete }: Props) {
       </div>
 
       {dragging && (
-        <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center border-2 border-dashed border-accent bg-bg-0/80 text-accent text-[14px] uppercase tracking-[0.14em]">
+        <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-[20px] border-2 border-dashed border-accent bg-bg-0/80 text-accent text-[14px]">
           Отпустите файлы, чтобы прикрепить
         </div>
       )}
@@ -516,7 +516,7 @@ export function ChatPanel({ roomId, onSend, onDelete }: Props) {
 
       {notice && (
         <div
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-4 py-2.5 bg-bg-1 border border-danger text-danger text-[13px] shadow-lg pointer-events-none"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl px-4 py-2.5 bg-bg-1 border border-danger text-danger text-[13px] shadow-lg pointer-events-none"
           role="status"
           aria-live="polite"
         >
@@ -539,7 +539,7 @@ const TrayItem = memo(function TrayItem({ file, onRemove }: { file: File; onRemo
   }, [file, isImage]);
 
   return (
-    <div className="relative h-16 w-16 shrink-0 overflow-hidden border border-line bg-bg-2">
+    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-line bg-bg-2">
       {isImage && previewUrl ? (
         <img src={previewUrl} alt={file.name} className="h-full w-full object-cover" />
       ) : (
@@ -551,7 +551,7 @@ const TrayItem = memo(function TrayItem({ file, onRemove }: { file: File; onRemo
       <button
         onClick={onRemove}
         aria-label="Убрать"
-        className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center bg-black/70 text-white hover:bg-black"
+        className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white hover:bg-black"
       >
         <X size={12} />
       </button>
@@ -603,7 +603,7 @@ const MessageRow = memo(function MessageRow({
       {showName && (
         <div className="flex items-baseline gap-2 mb-0.5">
           <span
-            className={`text-[11px] font-bold uppercase tracking-[0.14em] truncate ${isSelf ? 'text-accent' : 'text-muted'}`}
+            className={`text-[12px] font-semibold truncate ${isSelf ? 'text-accent' : 'text-muted'}`}
           >
             {senderName}
           </span>
@@ -659,7 +659,7 @@ const MessageRow = memo(function MessageRow({
       </div>
 
       {uploading && (
-        <div className="mt-1 h-1 overflow-hidden bg-bg-3">
+        <div className="mt-1 h-1 overflow-hidden rounded-full bg-bg-3">
           <div
             className="h-full bg-accent transition-[width] duration-150"
             style={{ width: `${Math.round((msg.uploadProgress ?? 0) * 100)}%` }}

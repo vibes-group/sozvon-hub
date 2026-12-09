@@ -50,13 +50,13 @@ export function StageView({ stage, onSetStage, onClose, onLocalAudioChange }: Pr
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row short:flex-row">
-      <div className="relative min-h-0 min-w-0 flex-1">
+      <div className="tile-in relative min-h-0 min-w-0 flex-1">
         <button
           type="button"
           onClick={onClose}
           title="Вернуться к сетке"
           aria-label="Вернуться к сетке"
-          className="absolute right-2 top-2 z-10 grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center border border-white/30 bg-black/55 text-white/90 backdrop-blur transition-colors hover:border-accent hover:text-accent"
+          className="absolute right-2 top-2 z-10 grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-xl border border-white/20 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/65 hover:text-accent"
         >
           <Grid3x3 size={18} />
         </button>
@@ -128,7 +128,7 @@ function StageCamera({ participant: p }: { participant: ParticipantUI }) {
   }, [stream]);
 
   return (
-    <div className="relative grid h-full w-full place-items-center bg-black">
+    <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-2xl bg-black">
       {stream ? (
         <video
           ref={videoRef}
@@ -141,7 +141,7 @@ function StageCamera({ participant: p }: { participant: ParticipantUI }) {
           {(p.display || '?').trim().charAt(0) || '?'}
         </div>
       )}
-      <span className="absolute bottom-3 left-3 truncate rounded bg-black/55 px-2 py-1 text-[13px] font-medium text-white backdrop-blur">
+      <span className="absolute bottom-3 left-3 truncate rounded-lg bg-black/45 px-2.5 py-1 text-[13px] font-medium text-white backdrop-blur-md">
         {p.display}
         {p.isSelf && <span className="text-muted-2"> · вы</span>}
       </span>
@@ -159,9 +159,9 @@ function StageSelfScreen({ stream }: { stream: MediaStream }) {
     el.play().catch(() => {});
   }, [stream]);
   return (
-    <div className="relative grid h-full w-full place-items-center bg-black">
+    <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-2xl bg-black">
       <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-contain" />
-      <span className="absolute bottom-3 left-3 rounded bg-black/55 px-2 py-1 text-[13px] font-medium text-white backdrop-blur">
+      <span className="absolute bottom-3 left-3 rounded-lg bg-black/45 px-2.5 py-1 text-[13px] font-medium text-white backdrop-blur-md">
         Ваш экран
       </span>
     </div>
@@ -238,14 +238,14 @@ function StageRemoteScreen({ publisherId }: { publisherId: string }) {
   const badges = [videoCodec?.toUpperCase(), qualityLabel, fpsLabel].filter(Boolean);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-black">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl bg-black">
       <div className="flex items-center justify-between gap-2 py-2 pl-3 pr-12 pointer-coarse:pr-14 text-zinc-200">
         <span className="flex min-w-0 items-center gap-2 truncate text-sm font-medium">
           <span className="truncate">Экран · {display}</span>
           {badges.map((b) => (
             <span
               key={b}
-              className="rounded bg-zinc-800/80 px-1.5 py-0.5 text-xs font-normal text-zinc-400 max-sm:hidden"
+              className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs font-normal text-zinc-400 max-sm:hidden"
             >
               {b}
             </span>
@@ -257,7 +257,7 @@ function StageRemoteScreen({ publisherId }: { publisherId: string }) {
               type="button"
               onClick={toggleAudioMute}
               aria-label={audioMuted ? 'Включить звук' : 'Выключить звук'}
-              className="rounded p-1 pointer-coarse:p-2.5 hover:bg-white/10"
+              className="rounded-lg p-1 pointer-coarse:p-2.5 hover:bg-white/10"
             >
               {audioMuted ? (
                 <VolumeX size={18} strokeWidth={2.25} />
@@ -273,7 +273,7 @@ function StageRemoteScreen({ publisherId }: { publisherId: string }) {
               value={Math.round((audioMuted ? 0 : volume) * 100)}
               onChange={onVolumeInput}
               aria-label="Громкость звука с экрана"
-              className="w-24 max-sm:w-16 accent-zinc-300"
+              className="w-24 max-sm:w-16 accent-accent"
             />
           </div>
         )}

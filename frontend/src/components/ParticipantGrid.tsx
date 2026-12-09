@@ -1,11 +1,49 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { selectParticipants, selectSelfPeerId, useStore } from '../store/useStore';
 import { selectOtherShares, useScreenShareStore } from '../store/useScreenShareStore';
 import type { ParticipantUI } from '../types';
 import { justifiedLayout, type LayoutInput, type StageTarget } from './tileLayout';
 import { AudioChip, CameraTile, ScreenShareTile, SelfScreenTile } from './CallTiles';
+import { motionOn } from '../utils/motion';
 
 const GAP = 12; // px — matches gap-3 used elsewhere
+
+type Box = { x: number; y: number; w: number; h: number };
+
+// When tiles come or go, the ones that stay glide from their old box to the new
+// one (FLIP). Resizes and late aspect ratios just snap, so dragging the window
+// stays smooth. Boxes come from offset* so a running entrance or glide
+// transform doesn't skew them.
+function useTileGlide(tileKeys: string, layout: unknown) {
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const prev = useRef<{ keys: string; boxes: Map<string, Box> }>({ keys: '', boxes: new Map() });
+  useLayoutEffect(() => {
+    const boxes = new Map<string, Box>();
+    const els = gridRef.current?.querySelectorAll<HTMLElement>('[data-tile]') ?? [];
+    const glide = tileKeys !== prev.current.keys && motionOn();
+    for (const el of els) {
+      const key = el.dataset.tile!;
+      const r = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+      boxes.set(key, r);
+      const old = prev.current.boxes.get(key);
+      if (!glide || !old || !r.w || !r.h) continue;
+      const dx = old.x - r.x;
+      const dy = old.y - r.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(old.w - r.w) < 1 && Math.abs(old.h - r.h) < 1) continue;
+      // A tile that moved rows remounts; drop its entrance so it only glides.
+      el.getAnimations().forEach((a) => a.cancel());
+      el.animate(
+        [
+          { transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${old.w / r.w}, ${old.h / r.h})` },
+          { transformOrigin: 'top left', transform: 'none' },
+        ],
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    }
+    prev.current = { keys: tileKeys, boxes };
+  }, [tileKeys, layout]);
+  return gridRef;
+}
 
 // Callback ref so the observer (re)attaches whenever the measured node mounts —
 // the grid area only exists when there's video, so a mount-once effect would
@@ -100,13 +138,14 @@ export function ParticipantGrid({
   const tileByKey = useMemo(() => new Map(videoTiles.map((t) => [t.key, t])), [videoTiles]);
 
   const hasVideo = videoTiles.length > 0;
+  const gridRef = useTileGlide(videoTiles.map((t) => t.key).join(' '), layout);
 
   function renderTile(key: string, w: number, h: number) {
     const t = tileByKey.get(key);
     if (!t) return null;
     const { id } = t;
     return (
-      <div key={key} style={{ width: w, height: h }}>
+      <div key={key} data-tile={key} className="tile-in" style={{ width: w, height: h }}>
         {t.kind === 'screen-self' && myStream && (
           <SelfScreenTile
             stream={myStream}
@@ -137,7 +176,10 @@ export function ParticipantGrid({
     <div className="flex h-full min-h-0 flex-col gap-3">
       {hasVideo ? (
         <div ref={areaRef} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="flex flex-col items-center gap-3 pointer-coarse:min-h-full pointer-coarse:justify-center">
+          <div
+            ref={gridRef}
+            className="flex flex-col items-center gap-3 pointer-coarse:min-h-full pointer-coarse:justify-center"
+          >
             {layout.rows.map((row, i) => (
               <div key={i} className="flex justify-center gap-3" style={{ height: row.h }}>
                 {row.tiles.map((tl) => renderTile(tl.id, tl.w, tl.h))}

@@ -61,7 +61,7 @@ function PinButton({ onClick, label, revealed }: { onClick: () => void; label: s
         title={label}
         // Tiles with tap-to-reveal pass `revealed`: while hidden the button must
         // not take the tap meant to reveal it. Others keep it always tappable.
-        className={`grid h-11 w-11 place-items-center border border-white/30 bg-black/55 text-white/90 backdrop-blur transition-colors hover:border-accent hover:text-accent group-hover:pointer-events-auto ${
+        className={`grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/65 hover:text-accent group-hover:pointer-events-auto ${
           revealed !== false ? 'pointer-events-auto' : ''
         }`}
       >
@@ -137,9 +137,9 @@ export function CameraTile({
       onClick={
         isFilm && onPin ? onPin : tapReveal ? () => setRevealed((v) => !v) : undefined
       }
-      className={`group relative h-full w-full overflow-hidden border bg-bg-2 ${
-        speakingRing ? 'border-accent' : 'border-line'
-      } transition-[border-color] duration-150 ${
+      className={`group relative h-full w-full overflow-hidden rounded-2xl border bg-bg-2 ${
+        speakingRing ? 'speaking border-accent ring-2 ring-accent/25' : 'border-line'
+      } transition-[border-color,box-shadow] duration-150 ${
         (isFilm && onPin) || tapReveal ? 'cursor-pointer' : ''
       }`}
     >
@@ -177,7 +177,7 @@ export function CameraTile({
             onClick={toggleLocalMute}
             aria-label={p.localMuted ? 'Включить звук участника' : 'Заглушить участника'}
             title={p.localMuted ? 'Включить звук участника' : 'Заглушить участника'}
-            className={`grid h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 place-items-center ${
+            className={`grid h-7 w-7 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0 place-items-center rounded-lg ${
               p.localMuted ? 'text-danger' : 'text-white/90 hover:text-accent'
             }`}
           >
@@ -250,7 +250,7 @@ export function SelfScreenTile({
   return (
     <div
       onClick={isFilm && onPin ? onPin : undefined}
-      className={`group relative h-full w-full overflow-hidden border border-accent bg-black ${
+      className={`group relative h-full w-full overflow-hidden rounded-2xl border border-accent bg-black ${
         isFilm && onPin ? 'cursor-pointer' : ''
       }`}
     >
@@ -291,11 +291,11 @@ export function ScreenShareTile({
       type="button"
       onClick={onPin}
       className="group relative flex h-full w-full flex-col items-center justify-center gap-2
-        border border-line bg-bg-2 text-muted transition-colors hover:border-accent hover:text-accent"
+        overflow-hidden rounded-2xl border border-line bg-bg-2 text-muted transition-colors hover:border-accent hover:text-accent"
     >
       <ScreenShare size={isFilm ? 18 : 26} strokeWidth={2} className="text-accent" />
       {!isFilm && (
-        <span className="text-[12px] uppercase tracking-[0.12em] text-muted-2 group-hover:text-accent">
+        <span className="text-[12px] text-muted-2 group-hover:text-accent">
           Открыть экран
         </span>
       )}
@@ -337,9 +337,9 @@ export function AudioChip({
 
   return (
     <div
-      className={`flex items-center gap-2 border bg-bg-2 ${
-        speakingRing ? 'border-accent' : 'border-line'
-      } transition-[border-color] duration-150 ${lg ? 'flex-col px-4 py-3' : 'px-2.5 py-1.5'}`}
+      className={`tile-in relative flex items-center gap-2 border bg-bg-2 ${
+        speakingRing ? 'speaking border-accent ring-2 ring-accent/25' : 'border-line'
+      } transition-[border-color,box-shadow] duration-150 ${lg ? 'flex-col rounded-2xl px-4 py-3' : 'rounded-full py-1.5 pl-1.5 pr-3'}`}
     >
       <div
         className={`relative grid shrink-0 place-items-center rounded-full bg-bg-3 font-bold uppercase text-muted ${

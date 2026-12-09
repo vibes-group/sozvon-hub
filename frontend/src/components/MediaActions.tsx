@@ -21,7 +21,7 @@ export function MediaActions({ attachment, roomId }: Props) {
         title={state === 'failed' ? 'Не удалось скачать · повторить' : 'Скачать'}
         disabled={state === 'busy'}
         onClick={start}
-        className={`grid place-items-center bg-black/60 p-1 transition-colors hover:bg-black/80 disabled:opacity-60 ${state === 'failed' ? 'text-danger' : 'text-white'}`}
+        className={`grid place-items-center rounded-lg bg-black/60 p-1 transition-colors hover:bg-black/80 disabled:opacity-60 ${state === 'failed' ? 'text-danger' : 'text-white'}`}
       >
         <Download size={16} />
       </button>

@@ -35,17 +35,17 @@ type CtrlProps = {
 // Tone precedence: danger (red = off) > active (green = on) > neutral (gray).
 function Ctrl({ label, active, danger, onClick, children }: CtrlProps) {
   const tone = danger
-    ? 'border-danger text-danger bg-[rgba(248,113,113,0.08)] hover:bg-danger hover:text-accent-ink'
+    ? 'border-danger text-danger bg-danger/10 hover:bg-danger hover:text-accent-ink'
     : active
-      ? 'border-accent text-accent bg-[rgba(75,226,119,0.1)]'
-      : 'border-line text-muted bg-bg-1 hover:border-muted hover:text-text';
+      ? 'border-accent text-accent bg-accent/10'
+      : 'border-line text-body bg-bg-2 hover:bg-bg-3 hover:text-text';
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`grid h-12 w-12 place-items-center border transition-colors duration-150 active:translate-y-px ${tone}`}
+      className={`grid h-12 w-12 place-items-center rounded-full border transition-[background-color,border-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${tone}`}
     >
       {children}
     </button>
@@ -78,13 +78,13 @@ function CameraControl({
     );
   }
   return (
-    <div className="flex h-12 border border-accent bg-[rgba(75,226,119,0.1)] text-accent">
+    <div className="flex h-12 overflow-hidden rounded-full border border-accent bg-accent/10 text-accent">
       <button
         type="button"
         onClick={onToggle}
         aria-label="Выключить камеру"
         title="Выключить камеру"
-        className="grid w-10 place-items-center transition-colors duration-150 active:translate-y-px hover:bg-[rgba(75,226,119,0.18)]"
+        className="grid w-10 place-items-center transition-colors duration-150 active:scale-95 hover:bg-accent/20"
       >
         <Video size={20} />
       </button>
@@ -93,7 +93,7 @@ function CameraControl({
         onClick={onFlip}
         aria-label="Сменить камеру"
         title="Сменить камеру"
-        className="grid w-9 place-items-center border-l border-accent/40 transition-colors duration-150 active:translate-y-px hover:bg-[rgba(75,226,119,0.18)]"
+        className="grid w-9 place-items-center border-l border-accent/30 transition-colors duration-150 active:scale-95 hover:bg-accent/20"
       >
         <SwitchCamera size={18} />
       </button>

@@ -118,7 +118,7 @@ function AdminUserRow({
   }, [busy, confirmDelete, u.id, onRemove, onError]);
 
   return (
-    <li className="grid min-w-0 gap-2 border border-line bg-bg-input px-3 py-2.5">
+    <li className="grid min-w-0 gap-2 rounded-xl border border-line bg-bg-input pl-2 pr-2 py-2.5">
       <div className="flex min-w-0 items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-[13px]">
           <span className="font-medium text-text">{u.username}</span>
@@ -178,6 +178,10 @@ export function ProfileCard({ user, onUpdated }: { user: User; onUpdated: (u: Us
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
+  // A save that lands after the window was closed and reopened updates `user`
+  // under a fresh form; follow it so the old value doesn't read as an edit.
+  useEffect(() => setName(user.name), [user.name]);
+  useEffect(() => setUsername(user.username), [user.username]);
 
   const savePassword = useCallback(async () => {
     if (busy) return;
@@ -372,7 +376,7 @@ export function InvitesCard({ isAdmin }: { isAdmin: boolean }) {
       <h2 className="card-title">Приглашения</h2>
 
       {isAdmin ? (
-        <div className="grid gap-2 border border-line bg-bg-input p-3">
+        <div className="grid gap-2 rounded-xl border border-line bg-bg-input p-3">
           <input
             className="input-field mt-0"
             value={note}
@@ -401,7 +405,7 @@ export function InvitesCard({ isAdmin }: { isAdmin: boolean }) {
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
       {freshToken?.url && (
-        <div className="grid gap-2 border border-accent/40 bg-bg-input p-3">
+        <div className="grid gap-2 rounded-xl border border-accent/40 bg-accent/5 p-3">
           <span className="section-label">Новая ссылка-приглашение</span>
           <div className="flex gap-2">
             <input
@@ -425,7 +429,7 @@ export function InvitesCard({ isAdmin }: { isAdmin: boolean }) {
           {invites.map((inv) => (
             <li
               key={inv.id}
-              className="flex min-w-0 items-center justify-between gap-3 border border-line bg-bg-input px-3 py-2"
+              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-bg-input pl-3.5 pr-2 py-2"
             >
               <span className="min-w-0 truncate text-[13px] text-muted">
                 {inv.usedAt ? 'Использовано' : 'Действует'}

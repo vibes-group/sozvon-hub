@@ -100,7 +100,7 @@ function Viewer({
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="rounded p-1 hover:bg-white/10"
+            className="rounded-lg p-1 hover:bg-white/10"
           >
             <X size={18} strokeWidth={2.25} />
           </button>
@@ -174,7 +174,7 @@ function DownloadButton({ attachment, roomId }: { attachment: Attachment; roomId
       disabled={state === 'busy'}
       aria-label="Скачать"
       title={state === 'failed' ? 'Не удалось скачать · повторить' : 'Скачать'}
-      className={`rounded p-1 hover:bg-white/10 disabled:opacity-60 ${state === 'failed' ? 'text-danger' : ''}`}
+      className={`rounded-lg p-1 hover:bg-white/10 disabled:opacity-60 ${state === 'failed' ? 'text-danger' : ''}`}
     >
       <Download size={18} strokeWidth={2.25} />
     </button>

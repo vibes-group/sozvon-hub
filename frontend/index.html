@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>sozvon-hub</title>
+    <script>
+      // Apply saved appearance before first paint; see src/utils/palette.ts and motion.ts.
+      try {
+        var p = localStorage.getItem('sozvon-hub.palette');
+        if (p && p !== 'dusk') document.documentElement.dataset.palette = p;
+        var m = localStorage.getItem('sozvon-hub.motion');
+        if (m === 'off' || (!m && matchMedia('(prefers-reduced-motion: reduce)').matches))
+          document.documentElement.dataset.motion = 'off';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

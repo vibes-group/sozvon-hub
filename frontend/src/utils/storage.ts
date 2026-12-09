@@ -26,6 +26,10 @@ export const KEYS = {
   screenCodec: 'sozvon-hub.screen-codec',
   screenMode: 'sozvon-hub.screen-mode',
   screenShareMode: 'sozvon-hub.screen-share-mode',
+  // UI color palette; index.html reads it too, before first paint.
+  palette: 'sozvon-hub.palette',
+  // 'off' disables decorative animations; index.html reads it too.
+  motion: 'sozvon-hub.motion',
 } as const;
 
 const PEER_VOLUME_PREFIX = 'sozvon-hub.peer-volume.';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { Check, LogOut, Pencil, Settings, X } from 'lucide-react';
+import { useSearchParams } from 'react-router';
+import { Check, Pencil, X } from 'lucide-react';
 import {
   createRoom,
   fetchMe,
@@ -8,7 +8,6 @@ import {
   listJoinedRooms,
   listMyRooms,
   login,
-  logout,
   register,
   renameRoom,
   roomUrl,
@@ -16,17 +15,32 @@ import {
   type RoomSummary,
   type User,
 } from '../api';
+import { AccountButtons, AppHeader } from '../components/AppHeader';
+import { SettingsSheet } from '../components/SettingsSheet';
 import { ShareButtons } from '../components/ShareButtons';
 import {
   listRecentRooms,
   removeRecentRoom,
   type RecentRoom,
 } from '../utils/storage';
+import { AdminUsersCard, InvitesCard, ProfileCard } from './accountCards';
 import { errText, fmtDateTime } from './accountShared';
 
 export default function HomePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const inviteToken = searchParams.get('invite');
+  // `/settings` redirects here with `?settings` so old links open the window.
+  const [settingsOpen, setSettingsOpen] = useState(() => searchParams.has('settings'));
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    setSearchParams(
+      (p) => {
+        p.delete('settings');
+        return p;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   const [me, setMe] = useState<User | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -36,89 +50,75 @@ export default function HomePage() {
 
   useEffect(() => {
     fetchMe()
-      .then(setMe)
+      .then((u) => {
+        setMe(u);
+        // `/settings` while signed out lands here; don't pop the window after sign-in.
+        if (!u) setSettingsOpen(false);
+      })
       .catch(() => setMe(null))
       .finally(() => setLoaded(true));
   }, []);
 
   if (!loaded) {
     return (
-      <main className="min-h-dvh grid place-items-center bg-bg-0 text-muted-2">
-        <span className="text-[13px] uppercase tracking-[0.14em]">Загрузка…</span>
+      <main className="min-h-dvh grid place-items-center lobby text-muted-2">
+        <span className="text-[13px]">Загрузка…</span>
       </main>
     );
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center bg-bg-0 text-body px-4 py-10">
-      {me && <AccountControls onLogout={() => setMe(null)} />}
-      {!me && !inviteToken && !showLogin && (
-        <button
-          className="absolute right-4 top-4 btn btn-secondary btn-mini"
-          onClick={() => setShowLogin(true)}
-        >
-          Войти
-        </button>
-      )}
-      <div className="w-full max-w-md grid gap-6">
-        <header className="text-center">
-          <h1 className="text-2xl font-extrabold uppercase tracking-[0.2em] text-accent">
-            Sozvon
-          </h1>
-        </header>
-
-        {me ? (
-          <RoomsCard />
-        ) : inviteToken ? (
-          <RegisterForm inviteToken={inviteToken} onAuthed={setMe} />
-        ) : showLogin ? (
-          <div className="grid gap-3">
-            <LoginForm onAuthed={setMe} />
-            <button
-              type="button"
-              onClick={() => setShowLogin(false)}
-              className="text-center text-[12px] text-muted-2 transition-colors hover:text-muted"
-            >
-              Назад
-            </button>
-          </div>
-        ) : (
-          <RecentRoomsCard />
+    <main className="flex min-h-dvh flex-col lobby text-body">
+      <AppHeader>
+        {me && (
+          <AccountButtons
+            settingsOpen={settingsOpen}
+            onToggleSettings={() => setSettingsOpen((v) => !v)}
+            onLogout={() => {
+              setMe(null);
+              setSettingsOpen(false);
+            }}
+          />
         )}
+        {!me && !inviteToken && !showLogin && (
+          <button
+            className="btn btn-secondary btn-mini h-9 pointer-coarse:h-11"
+            onClick={() => setShowLogin(true)}
+          >
+            Войти
+          </button>
+        )}
+      </AppHeader>
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rise-list">
+          {me ? (
+            <RoomsCard />
+          ) : inviteToken ? (
+            <RegisterForm inviteToken={inviteToken} onAuthed={setMe} />
+          ) : showLogin ? (
+            <div className="grid gap-3">
+              <LoginForm onAuthed={setMe} />
+              <button
+                type="button"
+                onClick={() => setShowLogin(false)}
+                className="text-center text-[12px] text-muted-2 transition-colors hover:text-muted"
+              >
+                Назад
+              </button>
+            </div>
+          ) : (
+            <RecentRoomsCard />
+          )}
+        </div>
       </div>
+      {me && settingsOpen && (
+        <SettingsSheet title="Настройки" onClose={closeSettings}>
+          <ProfileCard user={me} onUpdated={setMe} />
+          {(me.canInvite || me.isAdmin) && <InvitesCard isAdmin={me.isAdmin} />}
+          {me.isAdmin && <AdminUsersCard />}
+        </SettingsSheet>
+      )}
     </main>
-  );
-}
-
-function AccountControls({ onLogout }: { onLogout: () => void }) {
-  const handleLogout = useCallback(async () => {
-    try {
-      await logout();
-    } catch {
-      /* ignore */
-    }
-    onLogout();
-  }, [onLogout]);
-
-  return (
-    <div className="absolute right-4 top-4 flex items-center gap-2">
-      <Link
-        to="/settings"
-        className="btn btn-secondary btn-mini"
-        title="Настройки"
-        aria-label="Настройки"
-      >
-        <Settings size={15} />
-      </Link>
-      <button
-        className="btn btn-secondary btn-mini"
-        onClick={handleLogout}
-        title="Выйти"
-        aria-label="Выйти"
-      >
-        <LogOut size={15} />
-      </button>
-    </div>
   );
 }
 
@@ -222,15 +222,15 @@ function RecentRoomsCard() {
         </p>
       )}
       {recent.length > 0 && (
-      <ul className="grid gap-2">
+      <ul className="grid gap-2 rise-list">
         {recent.map((r) => (
           <li
             key={r.slug}
-            className="flex min-w-0 items-center justify-between gap-3 border border-line bg-bg-input px-3 py-2"
+            className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-bg-input pl-3.5 pr-2 py-2"
           >
             <a
               href={`/r/${r.slug}`}
-              className="min-w-0 truncate text-[13px] text-accent underline underline-offset-2"
+              className="min-w-0 truncate text-[13px] text-accent underline decoration-accent/35 underline-offset-4 transition-colors hover:decoration-accent"
             >
               {r.name || r.slug}
             </a>
@@ -385,10 +385,10 @@ function RoomsCard() {
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
       {fresh && (
-        <div className="grid gap-2 border border-accent/40 bg-bg-input p-3">
+        <div className="rise grid gap-2 rounded-xl border border-accent/40 bg-accent/5 p-3">
           <a
             href={fresh.url}
-            className="section-label min-w-0 break-words text-accent underline underline-offset-2"
+            className="section-label min-w-0 break-words text-accent underline decoration-accent/35 underline-offset-4 transition-colors hover:decoration-accent"
           >
             Открыть комнату «{fresh.name}»
           </a>
@@ -416,7 +416,7 @@ function RoomsCard() {
       {rooms.length > 0 && (
         <div className="grid gap-2">
           <span className="section-label">Мои комнаты</span>
-          <ul className="grid gap-2">
+          <ul className="grid gap-2 rise-list">
             {rooms.map((r) => (
               <CreatedRoomRow key={r.slug} room={r} now={now} onRenamed={onRenamed} />
             ))}
@@ -427,7 +427,7 @@ function RoomsCard() {
       {joined.length > 0 && (
         <div className="grid gap-2">
           <span className="section-label">Куда заходил</span>
-          <ul className="grid gap-2">
+          <ul className="grid gap-2 rise-list">
             {joined.map((r) => (
               <JoinedRoomRow key={r.slug} room={r} now={now} />
             ))}
@@ -495,7 +495,7 @@ function CreatedRoomRow({
 
   if (editing) {
     return (
-      <li className="flex min-w-0 items-center gap-2 border border-line bg-bg-input px-3 py-2">
+      <li className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-bg-input pl-2 pr-2 py-2">
         <input
           className="input-field mt-0 min-w-0 flex-1"
           value={draft}
@@ -527,9 +527,9 @@ function CreatedRoomRow({
   }
 
   return (
-    <li className="flex min-w-0 items-center justify-between gap-3 border border-line bg-bg-input px-3 py-2">
+    <li className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-bg-input pl-3.5 pr-2 py-2">
       <span className="flex min-w-0 flex-col text-[13px] text-muted">
-        <a href={room.url} className="truncate text-accent underline underline-offset-2">
+        <a href={room.url} className="truncate text-accent underline decoration-accent/35 underline-offset-4 transition-colors hover:decoration-accent">
           {room.name || room.slug}
         </a>
         <RoomStatusTail room={room} now={now} />
@@ -555,9 +555,9 @@ function CreatedRoomRow({
 // A room the caller joined but does not own: read-only name, plus share.
 function JoinedRoomRow({ room, now }: RoomRowProps) {
   return (
-    <li className="flex min-w-0 items-center justify-between gap-3 border border-line bg-bg-input px-3 py-2">
+    <li className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-bg-input pl-3.5 pr-2 py-2">
       <span className="flex min-w-0 flex-col text-[13px] text-muted">
-        <a href={room.url} className="truncate text-accent underline underline-offset-2">
+        <a href={room.url} className="truncate text-accent underline decoration-accent/35 underline-offset-4 transition-colors hover:decoration-accent">
           {room.name || room.slug}
         </a>
         <RoomStatusTail room={room} now={now} />

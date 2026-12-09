@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutGrid, MessageSquare, Presentation, Share2, SlidersHorizontal, X } from 'lucide-react';
+import { LayoutGrid, MessageSquare, Presentation, Settings, Share2 } from 'lucide-react';
 import { shareRoom } from '../api';
 import { selectParticipants, selectSelfPeerId, useStore, type ChatMessage } from '../store/useStore';
 import { useScreenShareStore } from '../store/useScreenShareStore';
@@ -13,6 +13,8 @@ import { formatEngine, preloadEngine } from '../audio/engine';
 import { playMuteSound, playUnmuteSound } from '../audio/feedback-sounds';
 import type { EngineKind } from '../types';
 import { ControlsBar } from './ControlsBar';
+import { AppHeader, HeaderButton } from './AppHeader';
+import { SettingsSheet } from './SettingsSheet';
 import { ParticipantGrid } from './ParticipantGrid';
 import { StageView, ENDED_GRACE_MS } from './StageView';
 import type { StageTarget } from './tileLayout';
@@ -307,6 +309,8 @@ export function CallScreen({ roomSlug, displayName, onLeave }: Props) {
     handleCamDeviceSelect,
   ]);
 
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+
   // Promote a feed to the stage (from a grid tile or a filmstrip swap).
   const handlePin = useCallback((target: StageTarget) => setStage(target), []);
   const handleStageClose = useCallback(() => setStage(null), []);
@@ -398,60 +402,52 @@ export function CallScreen({ roomSlug, displayName, onLeave }: Props) {
         data-call
         className="h-dvh overflow-hidden bg-bg-0 text-body flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
       >
-        <header className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] short:pb-1.5 short:pt-[calc(env(safe-area-inset-top)+0.375rem)] border-b border-line shrink-0">
-          <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={handleLeave}
-              title="На главную"
-              className="text-[15px] font-semibold tracking-tight text-text transition-colors hover:text-accent"
-            >
-              sozvon
-            </button>
-            <span className="text-[12px] text-muted-2 uppercase tracking-[0.12em] truncate">
-              комната {roomSlug}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 max-sm:shrink-0">
-            <span
-              className={`hidden sm:block text-[12px] truncate ${
-                statusState === 'err' ? 'text-danger' : statusState === 'ok' ? 'text-good' : 'text-muted-2'
-              }`}
-            >
-              {statusText}
-            </span>
-            <HeaderButton label="Поделиться" onClick={handleShare}>
-              <Share2 size={18} />
-            </HeaderButton>
-            <HeaderButton
-              label={stage ? 'Сетка' : 'Докладчик'}
-              active={!!stage}
-              onClick={handleToggleView}
-            >
-              {stage ? <LayoutGrid size={18} /> : <Presentation size={18} />}
-            </HeaderButton>
-            <HeaderButton
-              label="Чат"
-              active={chatOpen}
-              badge={unread}
-              onClick={() => setChatOpen((v) => !v)}
-            >
-              <MessageSquare size={18} />
-            </HeaderButton>
-            <HeaderButton
-              label="Настройки"
-              active={settingsOpen}
-              onClick={() => setSettingsOpen((v) => !v)}
-            >
-              <SlidersHorizontal size={18} />
-            </HeaderButton>
-          </div>
-        </header>
+        <AppHeader
+          subtitle={`комната ${roomSlug}`}
+          onHome={handleLeave}
+          actions={
+            <>
+              <span
+                className={`hidden sm:block text-[12px] truncate ${
+                  statusState === 'err' ? 'text-danger' : statusState === 'ok' ? 'text-good' : 'text-muted-2'
+                }`}
+              >
+                {statusText}
+              </span>
+              <HeaderButton label="Поделиться" onClick={handleShare}>
+                <Share2 size={18} />
+              </HeaderButton>
+              <HeaderButton
+                label={stage ? 'Сетка' : 'Докладчик'}
+                active={!!stage}
+                onClick={handleToggleView}
+              >
+                {stage ? <LayoutGrid size={18} /> : <Presentation size={18} />}
+              </HeaderButton>
+              <HeaderButton
+                label="Чат"
+                active={chatOpen}
+                badge={unread}
+                onClick={() => setChatOpen((v) => !v)}
+              >
+                <MessageSquare size={18} />
+              </HeaderButton>
+            </>
+          }
+        >
+          <HeaderButton
+            label="Настройки"
+            active={settingsOpen}
+            onClick={() => setSettingsOpen((v) => !v)}
+          >
+            <Settings size={18} />
+          </HeaderButton>
+        </AppHeader>
 
         {statusState === 'err' && statusText && (
           <div
             role="alert"
-            className="shrink-0 border-b border-danger bg-[rgba(248,113,113,0.12)] px-4 py-2 text-[13px] text-danger sm:hidden"
+            className="shrink-0 border-b border-danger bg-danger/10 px-4 py-2 text-[13px] text-danger sm:hidden"
           >
             {statusText}
           </div>
@@ -499,60 +495,41 @@ export function CallScreen({ roomSlug, displayName, onLeave }: Props) {
       </main>
 
       {settingsOpen && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-start justify-center overflow-y-auto bg-black/60 p-4 sm:py-10 pointer-coarse:bg-bg-0 pointer-coarse:pt-[calc(env(safe-area-inset-top)+0.5rem)]"
-          // On touch the sheet is full-screen: a tap between cards isn't "outside".
-          onClick={() => !matchMedia('(pointer: coarse)').matches && setSettingsOpen(false)}
-        >
-          <div className="w-full max-w-md grid gap-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between pointer-coarse:sticky pointer-coarse:top-0 pointer-coarse:z-10 pointer-coarse:bg-bg-0 pointer-coarse:py-2">
-              <span className="text-[13px] font-bold uppercase tracking-[0.18em] text-muted-2">
-                Настройки звонка
-              </span>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                aria-label="Закрыть настройки"
-                className="grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center border border-line bg-bg-1 text-muted hover:border-accent hover:text-accent"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <section className="card grid gap-3">
-              <h2 className="card-title">Профиль</h2>
-              <label className="grid gap-1.5">
-                <span className="section-label">Ваше имя</span>
-                <input
-                  className="input-field mt-0 text-accent font-medium"
-                  value={name}
-                  maxLength={48}
-                  placeholder="Имя"
-                  onChange={(e) => handleNameChange(e.target.value)}
-                />
-              </label>
-            </section>
-            <DeviceSettings
-              onEngineSelect={handleEngineSelect}
-              onMicDeviceSelect={handleMicDeviceSelect}
-              onSpeakerDeviceSelect={handleSpeakerDeviceSelect}
-              onCamDeviceSelect={handleCamDeviceSelect}
-              onSendVolumeChange={handleSendVolumeChange}
-              onOutputVolumeChange={handleOutputVolumeChange}
-              onReset={handleReset}
-            />
-            {SCREEN_SHARE_SUPPORTED && (
-              <ScreenShareSettings
-                onLiveUpdate={() => void session.updateScreenShareParams()}
-                onShareModeChange={(mode) => void session.changeScreenShareMode(mode)}
+        <SettingsSheet title="Настройки звонка" onClose={closeSettings}>
+          <section className="card grid gap-3">
+            <h2 className="card-title">Профиль</h2>
+            <label className="grid gap-1.5">
+              <span className="section-label">Ваше имя</span>
+              <input
+                className="input-field mt-0 text-accent font-medium"
+                value={name}
+                maxLength={48}
+                placeholder="Имя"
+                onChange={(e) => handleNameChange(e.target.value)}
               />
-            )}
-          </div>
-        </div>
+            </label>
+          </section>
+          <DeviceSettings
+            onEngineSelect={handleEngineSelect}
+            onMicDeviceSelect={handleMicDeviceSelect}
+            onSpeakerDeviceSelect={handleSpeakerDeviceSelect}
+            onCamDeviceSelect={handleCamDeviceSelect}
+            onSendVolumeChange={handleSendVolumeChange}
+            onOutputVolumeChange={handleOutputVolumeChange}
+            onReset={handleReset}
+          />
+          {SCREEN_SHARE_SUPPORTED && (
+            <ScreenShareSettings
+              onLiveUpdate={() => void session.updateScreenShareParams()}
+              onShareModeChange={(mode) => void session.changeScreenShareMode(mode)}
+            />
+          )}
+        </SettingsSheet>
       )}
 
       {joinState === 'joining' && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-bg-0/80">
-          <span className="text-[13px] uppercase tracking-[0.14em] text-muted">{statusText || 'Подключаюсь…'}</span>
+          <span className="text-[13px] text-muted">{statusText || 'Подключаюсь…'}</span>
         </div>
       )}
     </>
@@ -575,40 +552,4 @@ function useUnreadChat(chatOpen: boolean): number {
       m.senderClientId !== undefined ? m.senderClientId === selfClientId : m.from === selfId;
     return s.chat.filter((m) => !m.pending && !seen.has(m.id) && !own(m)).length;
   });
-}
-
-function HeaderButton({
-  label,
-  active = false,
-  badge = 0,
-  onClick,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  badge?: number;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={badge > 0 ? `${label}, непрочитанных: ${badge}` : label}
-      aria-pressed={active}
-      title={label}
-      className={`relative grid h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 place-items-center border transition-colors ${
-        active
-          ? 'border-accent text-accent bg-[rgba(75,226,119,0.1)]'
-          : 'border-line text-muted hover:border-muted hover:text-text'
-      }`}
-    >
-      {children}
-      {badge > 0 && (
-        <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center bg-accent px-1 text-[11px] font-bold tabular-nums text-accent-ink">
-          {badge > 99 ? '99+' : badge}
-        </span>
-      )}
-    </button>
-  );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import HomePage from './HomePage';
@@ -23,6 +23,7 @@ vi.mock('../api', async () => {
 import {
   fetchMe,
   login,
+  logout,
   register,
   listMyRooms,
   listJoinedRooms,
@@ -130,5 +131,59 @@ describe('HomePage loading state', () => {
     expect(screen.getByText('Загрузка…')).toBeInTheDocument();
     resolve(null);
     await waitFor(() => expect(screen.queryByText('Загрузка…')).not.toBeInTheDocument());
+  });
+});
+
+describe('HomePage account settings', () => {
+  beforeEach(() => {
+    // jsdom has no modal dialogs; mirror the open attribute they set.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it('opens the settings window from /?settings for a signed-in user', async () => {
+    fetchMeMock.mockResolvedValue(USER);
+    renderAt('/?settings');
+    const sheet = await screen.findByRole('dialog', { name: 'Настройки' });
+    expect(within(sheet).getByRole('heading', { name: 'Профиль' })).toBeInTheDocument();
+  });
+
+  it('does not pop the window after signing in from a signed-out /?settings', async () => {
+    fetchMeMock.mockResolvedValue(null);
+    loginMock.mockResolvedValue(USER);
+    const user = userEvent.setup();
+    renderAt('/?settings');
+
+    await user.click(await screen.findByRole('button', { name: 'Войти' }));
+    await user.type(await screen.findByLabelText('Логин'), 'alice');
+    await user.type(screen.getByLabelText('Пароль'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Войти' }));
+
+    await screen.findByRole('heading', { name: 'Комнаты' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the window closed after logging out and back in', async () => {
+    fetchMeMock.mockResolvedValue(USER);
+    vi.mocked(logout).mockResolvedValue(undefined);
+    loginMock.mockResolvedValue(USER);
+    const user = userEvent.setup();
+    renderAt('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Настройки' }));
+    await screen.findByRole('dialog', { name: 'Настройки' });
+    await user.click(screen.getByRole('button', { name: 'Выйти' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Войти' }));
+    await user.type(await screen.findByLabelText('Логин'), 'alice');
+    await user.type(screen.getByLabelText('Пароль'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Войти' }));
+
+    await screen.findByRole('heading', { name: 'Комнаты' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

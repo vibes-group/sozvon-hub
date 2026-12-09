@@ -33,7 +33,7 @@ export function AttachmentFileCard({ attachment, roomId }: Props) {
   const download = useDownload([attachment], roomId);
 
   return (
-    <div className="flex w-full max-w-[320px] items-stretch border border-line bg-bg-2">
+    <div className="flex w-full max-w-[320px] items-stretch overflow-hidden rounded-xl border border-line bg-bg-2">
       <button
         type="button"
         onClick={download.start}
@@ -49,7 +49,7 @@ export function AttachmentFileCard({ attachment, roomId }: Props) {
             {download.state === 'failed' ? 'Не удалось скачать' : formatFileSize(attachment.size)}
           </span>
         </span>
-        <span className="grid h-8 w-8 shrink-0 place-items-center border border-line text-muted-2 transition-colors group-hover/dl:border-accent group-hover/dl:text-accent">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line text-muted-2 transition-colors group-hover/dl:border-accent group-hover/dl:text-accent">
           <Download size={18} />
         </span>
       </button>

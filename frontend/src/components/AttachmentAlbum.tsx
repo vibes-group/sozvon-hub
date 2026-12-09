@@ -7,7 +7,7 @@ type Props = {
   onOpen: (att: Attachment) => void;
 };
 
-const WRAP = 'grid gap-0.5 max-w-[320px] overflow-hidden';
+const WRAP = 'grid gap-0.5 max-w-[320px] overflow-hidden rounded-xl';
 
 // Telegram-style album grids for 2 / 3 / 4+ images.
 export function AttachmentAlbum({ images, roomId, onOpen }: Props) {

@@ -29,7 +29,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
         title="Скопировать ссылку"
         aria-label="Скопировать ссылку"
       >
-        {done === 'copy' ? <Check size={15} /> : <Copy size={15} />}
+        {done === 'copy' ? <Check size={15} className="pop text-accent" /> : <Copy size={15} />}
       </button>
       <button
         className="btn btn-secondary btn-mini shrink-0"
@@ -37,7 +37,7 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
         title="Поделиться ссылкой"
         aria-label="Поделиться ссылкой"
       >
-        {done === 'share' ? <Check size={15} /> : <Share2 size={15} />}
+        {done === 'share' ? <Check size={15} className="pop text-accent" /> : <Share2 size={15} />}
       </button>
     </>
   );
