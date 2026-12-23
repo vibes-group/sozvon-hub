@@ -299,16 +299,26 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
       // Its handshake overlaps the mic and denoiser setup; nobody sees us in
       // the room until hello goes out over it.
       const socket = new WebSocket(buildWsUrl(roomSlug));
+      // The user may leave at any step, the microphone prompt included. What is
+      // still under way must then not join, or touch the state of a later call.
+      const abandoned = (): boolean => {
+        if (!userLeavingRef.current) return false;
+        closeWebSocket(socket);
+        audio.fullCleanup();
+        return true;
+      };
       try {
         const graph = await audio.prepareLocalAudio(initialEngine, (stage) => {
           if (stage === 'mic-ready' && initialEngine !== 'off') {
             getStore().setStatus('Загружаю шумоподавление…');
           }
         });
+        if (abandoned()) return;
         micGraphRef.current = graph;
 
         getStore().setStatus('Подключаюсь…');
         await connectSfu(graph, display, socket);
+        if (abandoned()) return;
 
         getStore().setJoinState('joined');
         getStore().setStatus(
@@ -340,6 +350,7 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
 
         attachSpeakingLoop(graph);
       } catch (error) {
+        if (abandoned()) return;
         closeWebSocket(socket);
         handleLeave();
         getStore().setStatus(error instanceof Error ? error.message : String(error), true);
@@ -351,15 +362,23 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
   // ---- Config load on mount ----
 
   useEffect(() => {
+    let unmounted = false;
     loadAppConfig()
       .then((cfg) => {
+        if (unmounted) return;
         configRef.current = cfg;
         useStore.getState().setConfigReady(true);
       })
       .catch((err: unknown) => {
+        if (unmounted) return;
         getStore().setStatus(err instanceof Error ? err.message : String(err), true);
       });
     preloadEngine(useStore.getState().engine);
+    return () => {
+      unmounted = true;
+      // The next call screen has yet to load its own.
+      useStore.getState().setConfigReady(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
