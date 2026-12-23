@@ -1,12 +1,35 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { promisify } from "node:util";
+import { brotliCompress } from "node:zlib";
 import { defineConfig } from "vitest/config";
+import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+/** Writes `<asset>.br` next to each compressible asset; the backend serves it
+ *  in place of the proxy's on-the-fly compression, which does worse. */
+function precompress(): Plugin {
+  return {
+    name: "precompress",
+    async writeBundle({ dir = "dist" }, bundle) {
+      const files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|wasm|bin)$/.test(f));
+      await Promise.all(
+        files.map(async (f) => {
+          const path = resolve(dir, f);
+          await writeFile(`${path}.br`, await promisify(brotliCompress)(await readFile(path)));
+        }),
+      );
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    precompress(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg"],

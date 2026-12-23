@@ -45,7 +45,7 @@ async fn serve_file(path: &Path, req: Req) -> Resp {
     if parts.method != Method::HEAD {
         parts.method = Method::GET;
     }
-    let mut r = super::serve_fs(tower_http::services::ServeFile::new(path), Req::from_parts(parts, body)).await;
+    let mut r = super::serve_fs(tower_http::services::ServeFile::new(path).precompressed_br(), Req::from_parts(parts, body)).await;
     match r.status() {
         StatusCode::OK | StatusCode::PARTIAL_CONTENT => {
             if let Some(ct) = ct.and_then(|ct| HeaderValue::from_str(&ct).ok()) {

@@ -211,6 +211,9 @@ where
         + 'static,
     S::Future: Send + 'static,
 {
+    // Signaling comes in bursts of small frames; Nagle can hold the second one
+    // for the peer's delayed ACK, 40 ms.
+    let _ = tcp.set_nodelay(true);
     let mut builder = auto::Builder::new(TokioExecutor::new());
     builder.http1().timer(TokioTimer::new()).header_read_timeout(HEADER_READ_TIMEOUT);
     let conn = builder.serve_connection_with_upgrades(TokioIo::new(tcp), svc).into_owned();

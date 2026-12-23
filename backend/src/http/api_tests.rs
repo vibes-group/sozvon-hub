@@ -436,6 +436,11 @@ async fn spa() {
     assert_eq!(text(e.call(Method::POST, "/r/x", None, &[], "").await).await, "<html>app</html>", "any method, like http.ServeFile");
     let r = e.get("/assets/app.js", None).await;
     assert_eq!(r.headers()[header::CONTENT_TYPE], "text/javascript; charset=utf-8");
+    std::fs::write(e.app.web_dir.join("assets/app.js.br"), "brotli").unwrap();
+    let r = e.call(Method::GET, "/assets/app.js", None, &[("accept-encoding", "gzip, br")], "").await;
+    assert_eq!(r.headers()[header::CONTENT_ENCODING], "br");
+    assert_eq!(r.headers()[header::CONTENT_TYPE], "text/javascript; charset=utf-8");
+    assert_eq!(text(r).await, "brotli");
     let r = e.get("/assets/missing.js", None).await;
     assert_eq!((r.status(), text(r).await.as_str()), (StatusCode::NOT_FOUND, "404 page not found\n"));
     let r = e.get("/index.html?x=1", None).await;
