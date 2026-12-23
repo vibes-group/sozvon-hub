@@ -276,8 +276,9 @@ async fn reconnect_clears_empty_countdown() {
     let t = manager().await;
     let (slug, room) = t.seed_live(&["p1"]);
     t.m.peer_left(&slug, "p1");
-    assert!(t.empty_since(&slug).is_some());
     assert!(Arc::ptr_eq(&t.m.acquire(&slug), &room), "reconnect reuses the live room");
+    assert!(t.empty_since(&slug).is_some(), "connecting alone is not joining");
+    t.m.peer_joined(&slug, "p1", false);
     assert_eq!(t.empty_since(&slug), None);
     t.advance(2 * t.m.cfg.grace_period);
     t.m.sweep();
@@ -303,10 +304,12 @@ async fn evicted_reconnect_clears_empty_countdown() {
 }
 
 #[tokio::test]
-async fn acquire_activates_pending() {
+async fn first_join_activates_pending() {
     let t = manager().await;
     let slug = t.create().slug;
     t.m.acquire(&slug);
+    assert_eq!(t.status(&slug), "pending", "connecting alone is not joining");
+    t.m.peer_joined(&slug, "p1", false);
     assert_eq!(t.status(&slug), "active");
     let first: Option<String> =
         t.db.with(|c| c.query_row("select first_joined_at from rooms where slug = ?", [&slug], |r| r.get(0))).unwrap();
@@ -314,6 +317,17 @@ async fn acquire_activates_pending() {
     assert!(t.m.live_room(&slug).is_some());
     t.m.close();
     assert!(t.m.live_room(&slug).is_none());
+}
+
+#[tokio::test]
+async fn unused_room_expires_with_a_connection_waiting() {
+    let t = manager().await;
+    let slug = t.create().slug;
+    let room = t.m.acquire(&slug);
+    t.advance(2 * t.m.cfg.room_ttl);
+    t.m.sweep();
+    assert_eq!(t.status(&slug), "ended");
+    assert!(room.is_closed() && !t.is_live(&slug));
 }
 
 #[tokio::test]

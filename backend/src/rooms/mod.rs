@@ -325,47 +325,36 @@ impl Manager {
         }
     }
 
-    /// The live SFU room for `slug`, built on first use; marks the row active
-    /// and clears any empty countdown (a reconnect within the grace window).
+    /// The live SFU room for `slug`, built on first use. The row changes only in
+    /// `peer_joined`: a client connects ahead of its microphone prompt and may
+    /// never join.
     pub fn acquire(&self, slug: &str) -> Arc<Room> {
-        let (room, fresh) = {
-            let mut live = self.live.lock().unwrap();
-            match live.get(slug) {
-                Some(lr) => (lr.room.clone(), false),
-                None => {
-                    let room = Room::new(RoomConfig {
-                        room_id: slug.to_string(),
-                        app_hostname: self.cfg.app_hostname.clone(),
-                        mux: self.cfg.mux.clone(),
-                        hooks: self.hooks.clone(),
-                        files: self.cfg.files.clone(),
-                    });
-                    live.insert(slug.to_string(), LiveRoom { room: room.clone(), peers: HashMap::new() });
-                    (room, true)
-                }
-            }
-        };
-        if fresh {
-            self.mark_active(slug);
-        }
-        // Also covers rebuilding a room left active by a restart.
-        self.mark_occupied(slug);
-        room
+        let mut live = self.live.lock().unwrap();
+        let lr = live.entry(slug.to_string()).or_insert_with(|| LiveRoom {
+            room: Room::new(RoomConfig {
+                room_id: slug.to_string(),
+                app_hostname: self.cfg.app_hostname.clone(),
+                mux: self.cfg.mux.clone(),
+                hooks: self.hooks.clone(),
+                files: self.cfg.files.clone(),
+            }),
+            peers: HashMap::new(),
+        });
+        lr.room.clone()
     }
 
     pub fn live_room(&self, slug: &str) -> Option<Arc<Room>> {
         self.live.lock().unwrap().get(slug).map(|lr| lr.room.clone())
     }
 
-    /// Clearing the countdown here, not only in acquire, covers a reconnect
-    /// that evicts its own stale session: the eviction's peer_left stamps the
-    /// room empty a moment before its replacement joins.
+    /// Marks the row active and clears any empty countdown.
     fn peer_joined(&self, slug: &str, id: &str, chat_only: bool) {
         let known = {
             let mut live = self.live.lock().unwrap();
             live.get_mut(slug).map(|lr| lr.peers.insert(id.to_string(), chat_only)).is_some()
         };
         if known {
+            self.mark_active(slug);
             self.mark_occupied(slug);
         }
     }
@@ -465,17 +454,9 @@ impl Manager {
     pub fn sweep(&self) {
         let now = self.now();
         let now_s = timestamp(now);
-        if let Err(e) = self.db.with(|c| {
-            c.execute(
-                "update rooms
-		set status = 'ended', ended_at = ?, updated_at = ?
-		where status = 'pending' and expires_at <= ?",
-                params![now_s, now_s, now_s],
-            )
-        }) {
-            log!("rooms: sweep: {e}");
-        }
-        self.end_rooms_empty_past(&timestamp(now - self.cfg.grace_period), &now_s);
+        self.end_rooms("expired unused", "status = 'pending' and expires_at <= ?", &now_s, &now_s);
+        let cutoff = timestamp(now - self.cfg.grace_period);
+        self.end_rooms("empty past grace", "status = 'active' and empty_since is not null and empty_since <= ?", &cutoff, &now_s);
         if let Err(e) = self.db.with(|c| {
             c.execute(
                 "delete from rooms
@@ -489,27 +470,24 @@ impl Manager {
 
     /// UPDATE … RETURNING is atomic, so a reconnect that cleared empty_since
     /// keeps its row out of the result.
-    fn end_rooms_empty_past(&self, cutoff: &str, now: &str) {
+    fn end_rooms(&self, why: &str, condition: &str, cutoff: &str, now: &str) {
         let slugs = self.db.with(|c| {
-            let mut stmt = c.prepare(
-                "update rooms set status = 'ended', ended_at = ?, updated_at = ?
-		where status = 'active' and empty_since is not null and empty_since <= ?
-		returning slug",
-            )?;
+            let mut stmt =
+                c.prepare(&format!("update rooms set status = 'ended', ended_at = ?, updated_at = ? where {condition} returning slug"))?;
             let rows = stmt.query_map(params![now, now, cutoff], |r| r.get::<_, String>(0))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()
         });
         let slugs = match slugs {
             Ok(s) => s,
             Err(e) => {
-                log!("rooms: sweep empty: {e}");
+                log!("rooms: sweep {why}: {e}");
                 return;
             }
         };
         for slug in slugs {
             self.teardown_live(&slug);
             self.cfg.files.delete_room(&slug);
-            log!("rooms: {slug:?} empty past grace, ended");
+            log!("rooms: {slug:?} {why}, ended");
         }
     }
 

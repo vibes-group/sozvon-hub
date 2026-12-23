@@ -372,19 +372,11 @@ pub async fn serve_ws(app: &App, mut req: Req, slug: String) -> Handled {
     let user = current_user(app, req.headers()).await.ok();
     let rooms = app.rooms.clone();
     let s = slug.clone();
-    let joinable = blocking(move || {
-        let ok = rooms.joinable(&s) == Ok(true);
-        if let (true, Some(u)) = (ok, &user) {
-            rooms.record_join(&s, &u.id);
-        }
-        ok
-    })
-    .await;
-    if !joinable {
+    if !blocking(move || rooms.joinable(&s) == Ok(true)).await {
         return Ok(error(StatusCode::FORBIDDEN, "room not available"));
     }
-    let rooms = app.rooms.clone();
-    let room = blocking(move || rooms.acquire(&slug)).await;
+    let (rooms, s) = (app.rooms.clone(), slug.clone());
+    let room = blocking(move || rooms.acquire(&s)).await;
     if room.is_closed() {
         return Ok(error(StatusCode::SERVICE_UNAVAILABLE, "shutting down"));
     }
@@ -393,9 +385,15 @@ pub async fn serve_ws(app: &App, mut req: Req, slug: String) -> Handled {
         Reject(r)
     })?;
     let cancel = app.shutdown.child_token();
+    let rooms = app.rooms.clone();
+    let record_join = move || {
+        if let Some(u) = user {
+            rooms.record_join(&slug, &u.id);
+        }
+    };
     tokio::spawn(async move {
         let Some(socket) = ws::upgraded(on_upgrade).await else { return };
-        Arc::clone(&room).serve_ws(socket, cancel).await;
+        Arc::clone(&room).serve_ws(socket, cancel, record_join).await;
     });
     Ok(resp)
 }

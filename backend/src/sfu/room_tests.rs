@@ -81,6 +81,20 @@ impl Ws {
         assert!(r.is_err(), "unexpected event: {r:?}");
     }
 
+    async fn close_code(&mut self) -> Option<u16> {
+        tokio::time::timeout(WAIT, async {
+            loop {
+                match self.ws.next().await {
+                    Some(Ok(Message::Close(frame))) => return frame.map(|f| f.code.into()),
+                    Some(Ok(_)) => {}
+                    _ => return None,
+                }
+            }
+        })
+        .await
+        .unwrap_or(None)
+    }
+
     async fn closed(&mut self) -> bool {
         tokio::time::timeout(WAIT, async {
             loop {
@@ -195,7 +209,7 @@ async fn eviction_state_and_ping() {
     let (mut b2, b2_id) = Ws::join(port, &e.room, &c, "bob", "cb", false).await;
     assert_eq!(a.expect("peer-left").await["id"], b1_id);
     assert_eq!(a.expect("peer-joined").await["id"], b2_id);
-    assert!(b1.closed().await, "evicted socket is closed");
+    assert_eq!(b1.close_code().await, Some(super::CLOSE_REPLACED));
 
     b2.send("set-state", json!({ "selfMuted": true, "deafened": false })).await;
     assert_eq!(a.expect("peer-state").await, json!({ "id": b2_id, "selfMuted": true, "deafened": false }));
@@ -209,6 +223,27 @@ async fn eviction_state_and_ping() {
     b2.send("ping", json!({ "to": b2_id })).await;
     assert_eq!(a.expect("ping").await, json!({ "from": b2_id, "fromName": "robert" }));
     a.none(&["ping"], Duration::from_millis(300)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hello_records_a_logged_in_joiner() {
+    let (e, port, c) = served().await;
+    let recorded = || e.db.with(|c| c.query_row("select count(*) from room_participants", [], |r| r.get::<_, i64>(0))).unwrap();
+    let (_guest, _) = Ws::join(port, &e.room, "", "guest", "cg", false).await;
+    assert_eq!(recorded(), 0);
+    let (_user, _) = Ws::join(port, &e.room, &c, "alice", "ca", false).await;
+    assert_eq!(recorded(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hello_after_the_room_ended_is_refused() {
+    let (e, port, c) = served().await;
+    let mut w = Ws::open(port, &c, &e.room).await;
+    let room = e.live_room(&e.room).unwrap();
+    room.close();
+    w.send("hello", json!({ "displayName": "late", "clientId": "cl" })).await;
+    assert!(w.closed().await);
+    assert!(room.peers().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

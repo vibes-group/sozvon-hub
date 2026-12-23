@@ -41,6 +41,7 @@ type SFUHandlerDeps = {
   sfu: ReturnType<typeof useSFU>;
   handleChatReceive: (data: ChatPayload) => void;
   handleChatDelete: (data: ChatDeletedPayload) => void;
+  handleReplaced: () => void;
   peerIdRef: MutableRefObject<string | null>;
   clientIdRef: MutableRefObject<string>;
   reconnectSchedulerRef: MutableRefObject<ReconnectScheduler>;
@@ -54,6 +55,7 @@ export function buildSFUHandlers(deps: SFUHandlerDeps): Partial<SFUHandlers> {
     sfu,
     handleChatReceive,
     handleChatDelete,
+    handleReplaced,
     peerIdRef,
     clientIdRef,
     reconnectSchedulerRef,
@@ -89,6 +91,7 @@ export function buildSFUHandlers(deps: SFUHandlerDeps): Partial<SFUHandlers> {
         }
       }
     },
+    onReplaced: handleReplaced,
     onWelcome: ({ id, peers }) => {
       peerIdRef.current = id;
       getStore().clearParticipants();

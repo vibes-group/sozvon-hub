@@ -17,6 +17,7 @@ import { saveDisplayName, loadOrCreateClientId } from '../utils/storage';
 import type { ChatPayload, ChatDeletedPayload, Attachment } from '../sfu/protocol';
 import type { ShareMode } from '../screenshare/params';
 import { SCREEN_SHARE_NO_CODEC } from '../sfu/client';
+import { closeWebSocket } from '../sfu/chat-client';
 import { loadAppConfig, buildWsUrl } from '../config';
 import { createReconnectScheduler } from '../utils/reconnect';
 import { errorName } from '../utils/mediaError';
@@ -188,47 +189,6 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
     }),
   );
 
-  const connectSfu = useCallback(
-    async (graph: MicGraph, display: string): Promise<void> => {
-      const cfg = configRef.current;
-      if (!cfg) throw new Error('Config not loaded');
-
-      const client = sfu.createClient(
-        buildSFUHandlers({
-          display,
-          audio,
-          sfu,
-          handleChatReceive,
-          handleChatDelete,
-          peerIdRef,
-          clientIdRef,
-          reconnectSchedulerRef,
-          userLeavingRef,
-        }),
-      );
-
-      await client.connect({
-        wsUrl: buildWsUrl(roomSlug),
-        iceServers: cfg.iceServers,
-        localStream: graph.processedLocalStream,
-        displayName: display,
-        clientId: clientIdRef.current,
-      });
-
-      const s = useStore.getState();
-      const track = graph.processedLocalStream.getAudioTracks()[0];
-      if (track) track.enabled = !s.selfMuted;
-      if (s.selfMuted || s.deafened) {
-        client.sendSetState(s.selfMuted, s.deafened);
-      }
-    },
-    [audio, sfu, handleChatReceive, handleChatDelete, roomSlug],
-  );
-
-  useEffect(() => {
-    connectSfuRef.current = connectSfu;
-  }, [connectSfu]);
-
   const handleLeave = useCallback(() => {
     userLeavingRef.current = true;
     reconnectSchedulerRef.current.reset();
@@ -247,6 +207,67 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
     getStore().setStatus('Вы вышли из звонка');
   }, [sfu, audio, getStore]);
 
+  const handleReplaced = useCallback((): void => {
+    handleLeave();
+    getStore().setJoinState('replaced');
+  }, [handleLeave, getStore]);
+
+  // The server tells a connected tab that its call moved. A tab waiting to
+  // reconnect has no socket to hear it on and would take the call back.
+  const callTabsRef = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    const tabs = new BroadcastChannel('sozvon-hub.call');
+    tabs.onmessage = ({ data }) => {
+      if (data === roomSlug && getStore().joinState === 'joined') handleReplaced();
+    };
+    callTabsRef.current = tabs;
+    return () => tabs.close();
+  }, [roomSlug, handleReplaced, getStore]);
+
+  const connectSfu = useCallback(
+    async (graph: MicGraph, display: string, socket?: WebSocket): Promise<void> => {
+      const cfg = configRef.current;
+      if (!cfg) throw new Error('Config not loaded');
+
+      const client = sfu.createClient(
+        buildSFUHandlers({
+          display,
+          audio,
+          sfu,
+          handleChatReceive,
+          handleChatDelete,
+          handleReplaced,
+          peerIdRef,
+          clientIdRef,
+          reconnectSchedulerRef,
+          userLeavingRef,
+        }),
+      );
+
+      await client.connect({
+        wsUrl: buildWsUrl(roomSlug),
+        iceServers: cfg.iceServers,
+        localStream: graph.processedLocalStream,
+        displayName: display,
+        clientId: clientIdRef.current,
+        socket,
+      });
+      callTabsRef.current?.postMessage(roomSlug);
+
+      const s = useStore.getState();
+      const track = graph.processedLocalStream.getAudioTracks()[0];
+      if (track) track.enabled = !s.selfMuted;
+      if (s.selfMuted || s.deafened) {
+        client.sendSetState(s.selfMuted, s.deafened);
+      }
+    },
+    [audio, sfu, handleChatReceive, handleChatDelete, handleReplaced, roomSlug],
+  );
+
+  useEffect(() => {
+    connectSfuRef.current = connectSfu;
+  }, [connectSfu]);
+
   const handleJoin = useCallback(
     async (name: string) => {
       if (getStore().joinState === 'joined') return;
@@ -263,8 +284,9 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
       reconnectSchedulerRef.current.reset();
       lastDisplayNameRef.current = display;
 
+      // Taking the call back from another tab keeps this tab's chat.
+      if (getStore().joinState !== 'replaced') getStore().clearChat();
       getStore().setJoinState('joining');
-      getStore().clearChat();
       getStore().setStatus('Запрашиваю микрофон…');
 
       const targetEngine = getStore().engine;
@@ -274,6 +296,9 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
         void preloadEngine(targetEngine);
       }
 
+      // Its handshake overlaps the mic and denoiser setup; nobody sees us in
+      // the room until hello goes out over it.
+      const socket = new WebSocket(buildWsUrl(roomSlug));
       try {
         const graph = await audio.prepareLocalAudio(initialEngine, (stage) => {
           if (stage === 'mic-ready' && initialEngine !== 'off') {
@@ -283,7 +308,7 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
         micGraphRef.current = graph;
 
         getStore().setStatus('Подключаюсь…');
-        await connectSfu(graph, display);
+        await connectSfu(graph, display, socket);
 
         getStore().setJoinState('joined');
         getStore().setStatus(
@@ -315,11 +340,12 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
 
         attachSpeakingLoop(graph);
       } catch (error) {
+        closeWebSocket(socket);
         handleLeave();
         getStore().setStatus(error instanceof Error ? error.message : String(error), true);
       }
     },
-    [audio, connectSfu, handleLeave, switchEngine, attachSpeakingLoop, getStore],
+    [audio, connectSfu, handleLeave, switchEngine, attachSpeakingLoop, getStore, roomSlug],
   );
 
   // ---- Config load on mount ----
@@ -435,6 +461,11 @@ export function useSessionManager({ audio, sfu, roomSlug }: UseSessionManagerDep
     getStore().setStatus('Включаю камеру…');
     try {
       const stream = await openCameraStream();
+      if (sfu.getClient() !== client) {
+        // The call ended or moved to another tab while the camera was opening.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       await client.startCamera(stream);
       getStore().setCameraOn(true);
       const pid = peerIdRef.current;

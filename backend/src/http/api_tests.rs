@@ -476,10 +476,10 @@ async fn ws_gate() {
     let r = e.call(Method::GET, &format!("/ws/{}", e.room), Some(&e.user_cookie()), ok, Bytes::new()).await;
     assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS, "guests and users alike");
     let joined: i64 = e.db.with(|c| c.query_row("select count(*) from room_participants", [], |r| r.get(0))).unwrap();
-    assert_eq!(joined, 1, "a logged-in joiner is recorded");
+    assert_eq!(joined, 0, "connecting alone is not joining");
     assert_eq!(body(e.get(&format!("/api/rooms/{}", e.room), None).await).await["room"]["joinable"], true);
     let status: String = e.db.with(|c| c.query_row("select status from rooms where slug = ?", [&e.room], |r| r.get(0))).unwrap();
-    assert_eq!(status, "active");
+    assert_eq!(status, "pending", "active once someone says hello");
     assert!(e.live_room(&e.room).is_some());
 }
 

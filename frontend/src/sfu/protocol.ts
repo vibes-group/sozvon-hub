@@ -341,6 +341,10 @@ export type PingPayload = {
 
 // Discriminated union — all server→client variants
 
+// Close code: another tab of this browser took the call over. Reconnecting would
+// evict that tab right back; see backend/src/sfu/mod.rs.
+export const CLOSE_REPLACED = 4000;
+
 export type ServerMessage =
   | { event: 'welcome'; data: WelcomePayload }
   | { event: 'peer-joined'; data: PeerInfo }

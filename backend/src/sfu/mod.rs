@@ -13,7 +13,7 @@ pub mod rtc;
 pub mod screen;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -46,6 +46,11 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 /// Keeps idle connections (lurkers especially) alive through proxy timeouts.
 const KEEPALIVE: Duration = Duration::from_secs(25);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// WebSocket close code: another tab of this client (one browser) took the call
+/// over. The tab must not simply reconnect: tabs would evict each other in a
+/// loop. Mirrored in the frontend's protocol.ts.
+const CLOSE_REPLACED: u16 = 4000;
 
 pub struct RoomConfig {
     pub room_id: String,
@@ -121,6 +126,8 @@ pub struct Peer {
     chat_only: bool,
     out: mpsc::Sender<Utf8Bytes>,
     cancel: CancellationToken,
+    /// What the writer closes the socket with after `cancel`.
+    close_code: Arc<AtomicU16>,
     /// None for chat-only (lurker) peers.
     audio: Option<Arc<AudioPeer>>,
 }
@@ -145,6 +152,11 @@ impl Peer {
 
     fn send_event<T: serde::Serialize>(&self, event: &str, data: &T) {
         self.send(&msg(event, data));
+    }
+
+    fn close_with(&self, code: u16) {
+        self.close_code.store(code, Ordering::Release);
+        self.cancel.cancel();
     }
 }
 
@@ -202,8 +214,9 @@ impl Room {
         self.cfg.hooks.peer_updated(&self.cfg.room_id, info);
     }
 
-    /// Runs one peer session on an upgraded WebSocket.
-    pub async fn serve_ws(self: Arc<Self>, ws: WebSocket, conn_cancel: CancellationToken) {
+    /// Runs one peer session on an upgraded WebSocket. `on_join` runs once the
+    /// client says hello, on a blocking thread.
+    pub async fn serve_ws(self: Arc<Self>, ws: WebSocket, conn_cancel: CancellationToken, on_join: impl FnOnce() + Send + 'static) {
         let (mut sink, mut stream) = ws.split();
         let cancel = conn_cancel.child_token();
         let pong = Arc::new(Mutex::new(Instant::now()));
@@ -245,15 +258,25 @@ impl Room {
         };
 
         let (tx, rx) = mpsc::channel(PEER_OUT_BUF_LEN);
-        let writer = tokio::spawn(write_loop(sink, rx, cancel.clone(), pong.clone(), self.me.clone()));
+        let close_code = Arc::new(AtomicU16::new(CloseCode::Normal.into()));
+        let writer = tokio::spawn(write_loop(sink, rx, cancel.clone(), pong.clone(), self.me.clone(), close_code.clone()));
 
         let id = new_peer_id();
         let audio = (!hello.chat_only).then(|| AudioPeer::new(&self, id.clone(), cancel.clone()));
-        let peer = Arc::new(Peer { id, client_id: hello.client_id, chat_only: hello.chat_only, out: tx, cancel: cancel.clone(), audio });
+        let peer = Arc::new(Peer {
+            id,
+            client_id: hello.client_id,
+            chat_only: hello.chat_only,
+            out: tx,
+            cancel: cancel.clone(),
+            close_code,
+            audio,
+        });
         // Signaling runs on blocking-pool threads, so a burst of joins can't
         // hold up media forwarding on the async worker.
         let (room, joined) = (self.clone(), peer.clone());
         let _ = tokio::task::spawn_blocking(move || {
+            on_join();
             room.add_peer(&joined, hello.display_name);
             if !joined.chat_only {
                 // Initial sync: subscribe this peer to existing tracks.
@@ -295,6 +318,12 @@ impl Room {
     fn add_peer(&self, p: &Arc<Peer>, display_name: String) {
         let (evicted, others, existing, count, info) = {
             let mut st = self.state.lock().unwrap();
+            // The room may have ended while this socket waited to say hello.
+            // Checked under the lock: close() cancels every peer inserted before.
+            if self.is_closed() {
+                p.cancel.cancel();
+                return;
+            }
             // Reconnects (e.g. network switch) replace the stale session
             // immediately instead of leaving a phantom self until ICE times out.
             let mut evicted = Vec::new();
@@ -328,7 +357,7 @@ impl Room {
 
         for ev in &evicted {
             log!("sfu: evicting prior session id={} clientId={:?} (replaced)", ev.peer.id, ev.peer.client_id);
-            ev.peer.cancel.cancel();
+            ev.peer.close_with(CLOSE_REPLACED);
             // Its subscriber PCs are dead on the client side already.
             for s in ev.screen_subs.values() {
                 s.pc.close();
@@ -737,6 +766,7 @@ async fn write_loop<S>(
     cancel: CancellationToken,
     pong: Arc<Mutex<Instant>>,
     room: Weak<Room>,
+    close_code: Arc<AtomicU16>,
 ) where
     S: futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin,
 {
@@ -778,7 +808,7 @@ async fn write_loop<S>(
     let frame = if shutting_down {
         CloseFrame { code: CloseCode::Away, reason: "server shutting down".into() }
     } else {
-        CloseFrame { code: CloseCode::Normal, reason: "".into() }
+        CloseFrame { code: close_code.load(Ordering::Acquire).into(), reason: "".into() }
     };
     let _ = tokio::time::timeout(WRITE_TIMEOUT, sink.send(Message::Close(Some(frame)))).await;
 }

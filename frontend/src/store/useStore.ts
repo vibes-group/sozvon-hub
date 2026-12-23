@@ -34,7 +34,8 @@ export type ChatMessage = {
   uploadFailed?: boolean;
 };
 
-type JoinState = 'idle' | 'joining' | 'joined';
+// 'replaced': the call went on in another tab of this browser.
+type JoinState = 'idle' | 'joining' | 'joined' | 'replaced';
 type StatusState = 'idle' | 'ok' | 'err';
 
 // Order purely by a stable key so every client renders participants in the

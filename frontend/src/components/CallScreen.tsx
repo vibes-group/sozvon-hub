@@ -532,6 +532,23 @@ export function CallScreen({ roomSlug, displayName, onLeave }: Props) {
           <span className="text-[13px] text-muted">{statusText || 'Подключаюсь…'}</span>
         </div>
       )}
+
+      {joinState === 'replaced' && (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-bg-0/80 px-4">
+          <div className="card grid w-full max-w-sm gap-3 text-center">
+            <h1 className="card-title">Звонок открыт в другой вкладке</h1>
+            <button
+              className="btn btn-primary justify-center"
+              onClick={() => void session.join(name)}
+            >
+              Вернуться сюда
+            </button>
+            <button className="btn btn-secondary justify-center" onClick={handleLeave}>
+              На главную
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

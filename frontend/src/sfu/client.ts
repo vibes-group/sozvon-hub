@@ -15,6 +15,7 @@ import {
   type CameraPublisherPayload,
   type ScreenVideoCodec,
   type ClientMessage,
+  CLOSE_REPLACED,
   isScreenVideoCodec,
 } from './protocol';
 export type { ChatOnlyHandlers, ChatOnlyConnectOptions, ChatOnlyClient } from './chat-client';
@@ -42,6 +43,8 @@ const CAMERA_MAX_BITRATE = 1_500_000;
 
 export type SFUHandlers = {
   onState: (state: string) => void;
+  /** Another tab took the call over; no `closed` state follows. */
+  onReplaced: () => void;
   onWelcome: (data: WelcomePayload) => void;
   onPeerJoined: (data: PeerInfo) => void;
   onPeerLeft: (data: PeerLeftPayload) => void;
@@ -80,6 +83,8 @@ export type ConnectOptions = {
   localStream: MediaStream;
   displayName: string;
   clientId: string;
+  /** Opened ahead of time to `wsUrl`; replaced if it has closed since. */
+  socket?: WebSocket;
 };
 
 export type SFUClient = {
@@ -233,46 +238,61 @@ export function createSFUClient(on: Partial<SFUHandlers> = {}): SFUClient {
         }
       }, 10000);
 
-      const socket = new WebSocket(opts.wsUrl);
-      ws = socket;
+      const early = opts.socket;
+      if (early && early.readyState <= WebSocket.OPEN) attach(early);
+      else attach(new WebSocket(opts.wsUrl));
 
-      socket.onopen = () => {
-        on.onState?.('connecting');
-        socket.send(
-          JSON.stringify({
-            event: 'hello',
-            data: { displayName: opts.displayName ?? '', clientId: opts.clientId },
-          }),
-        );
-      };
+      function attach(socket: WebSocket): void {
+        ws = socket;
 
-      socket.onerror = (event) => {
-        on.onError?.(event);
-        if (!resolved) {
-          resolved = true;
-          clearTimeout(timer);
-          reject(new Error('sfu-client: websocket error'));
-        }
-      };
+        const hello = () => {
+          on.onState?.('connecting');
+          socket.send(
+            JSON.stringify({
+              event: 'hello',
+              data: { displayName: opts.displayName ?? '', clientId: opts.clientId },
+            }),
+          );
+        };
 
-      socket.onclose = () => {
-        if (!stopped) on.onState?.('closed');
-      };
+        socket.onerror = (event) => {
+          on.onError?.(event);
+          if (!resolved && socket !== early) {
+            resolved = true;
+            clearTimeout(timer);
+            reject(new Error('sfu-client: websocket error'));
+          }
+        };
 
-      socket.onmessage = async (event) => {
-        const msg = parseServerMessage(event.data as string);
-        if (!msg) return;
-        try {
-          await handleServerMessage(msg);
-        } catch (err) {
-          on.onError?.(err);
-        }
-        if (msg.event === 'welcome' && !resolved) {
-          resolved = true;
-          clearTimeout(timer);
-          resolve();
-        }
-      };
+        socket.onclose = (event) => {
+          if (stopped) return;
+          if (event.code === CLOSE_REPLACED) {
+            clearTimeout(timer);
+            on.onReplaced?.();
+          }
+          // The server hangs up on a socket that waited too long for hello.
+          else if (socket === early && !resolved) attach(new WebSocket(opts.wsUrl));
+          else on.onState?.('closed');
+        };
+
+        socket.onmessage = async (event) => {
+          const msg = parseServerMessage(event.data as string);
+          if (!msg) return;
+          try {
+            await handleServerMessage(msg);
+          } catch (err) {
+            on.onError?.(err);
+          }
+          if (msg.event === 'welcome' && !resolved) {
+            resolved = true;
+            clearTimeout(timer);
+            resolve();
+          }
+        };
+
+        if (socket.readyState === WebSocket.OPEN) hello();
+        else socket.onopen = hello;
+      }
     });
   }
 
@@ -649,6 +669,10 @@ export function createSFUClient(on: Partial<SFUHandlers> = {}): SFUClient {
       selfBrowserSurface: 'exclude',
       surfaceSwitching: 'include',
     } as DisplayMediaStreamOptions);
+    if (stopped) {
+      stream.getTracks().forEach((t) => t.stop());
+      throw new DOMException('the call ended during the picker', 'AbortError');
+    }
 
     const videoTrack = stream.getVideoTracks()[0];
     if (!videoTrack) {
@@ -968,6 +992,7 @@ export function createSFUClient(on: Partial<SFUHandlers> = {}): SFUClient {
   // onCameraSelfStarted and the old capture's tracks are stopped.
   async function replaceCameraTrack(stream: MediaStream): Promise<void> {
     if (!cameraPubPC || !cameraVideoSender) {
+      stream.getTracks().forEach((t) => t.stop());
       throw new Error('sfu-client: not publishing camera');
     }
     const newTrack = stream.getVideoTracks()[0];
