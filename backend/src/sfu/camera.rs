@@ -76,8 +76,9 @@ impl CameraSub {
 
 impl PcHandler for CameraSub {
     fn on_event(&self, _pc: &Arc<Pc>, ev: Event) {
-        // Relay viewer PLIs to the publisher.
-        if let Event::KeyframeRequest(_) = ev
+        // Relay viewer PLIs to the publisher. A viewer that has just connected
+        // missed the keyframe sent meanwhile and gets nothing until the next.
+        if let Event::KeyframeRequest(_) | Event::Connected = ev
             && let Some(s) = self.session.upgrade()
         {
             s.request_keyframe();
