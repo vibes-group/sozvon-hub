@@ -19,6 +19,10 @@ use crate::{log, rooms, turn, util};
 /// if a credential leaks.
 const TURN_CREDS_TTL: Duration = Duration::from_secs(6 * 3600);
 
+/// Each argon2 hash takes 32 MiB, so a burst of logins must queue instead of
+/// running the container out of memory.
+static HASH_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+
 pub fn healthz() -> Resp {
     let mut r = response(StatusCode::OK, full("ok"));
     r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
@@ -141,6 +145,17 @@ fn session_meta(app: &App, req: &Req, peer: SocketAddr) -> SessionMeta {
     SessionMeta { user_agent, ip_hash: sha2::Sha256::digest(app.client_ip(req, peer).as_bytes()).to_vec() }
 }
 
+/// `blocking` for work that hashes a password. The job holds the slot: it
+/// outlasts an aborted request.
+async fn hashing<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    let slot = HASH_SLOTS.acquire().await.expect("never closed");
+    blocking(move || {
+        let _slot = slot;
+        f()
+    })
+    .await
+}
+
 fn with_cookie(mut r: Resp, cookie: &str) -> Resp {
     if let Ok(v) = HeaderValue::from_str(cookie) {
         r.headers_mut().append(header::SET_COOKIE, v);
@@ -162,7 +177,7 @@ pub async fn auth_register(app: &App, req: Req, peer: SocketAddr) -> Handled {
     let [invite, username, password] =
         read_strings(req, ["inviteToken", "username", "password"], false).await?.map(Option::unwrap_or_default);
     let svc = app.auth.clone();
-    let (token, user) = blocking(move || svc.register_with_invite(&meta, &invite, &username, &password)).await?;
+    let (token, user) = hashing(move || svc.register_with_invite(&meta, &invite, &username, &password)).await?;
     Ok(with_cookie(session_response(StatusCode::CREATED, user), &app.auth.session_cookie(&token)))
 }
 
@@ -170,7 +185,7 @@ pub async fn auth_login(app: &App, req: Req, peer: SocketAddr) -> Handled {
     let meta = session_meta(app, &req, peer);
     let [username, password] = read_strings(req, ["username", "password"], false).await?.map(Option::unwrap_or_default);
     let svc = app.auth.clone();
-    let (token, user) = blocking(move || svc.login(&meta, &username, &password)).await?;
+    let (token, user) = hashing(move || svc.login(&meta, &username, &password)).await?;
     Ok(with_cookie(session_response(StatusCode::OK, user), &app.auth.session_cookie(&token)))
 }
 
@@ -193,7 +208,7 @@ pub async fn account_change_password(app: &App, req: Req) -> Handled {
     let user = current_user(app, req.headers()).await?;
     let [current, new] = read_strings(req, ["currentPassword", "newPassword"], false).await?.map(Option::unwrap_or_default);
     let svc = app.auth.clone();
-    blocking(move || svc.change_password(&user.id, &current, &new)).await?;
+    hashing(move || svc.change_password(&user.id, &current, &new)).await?;
     Ok(no_content())
 }
 
